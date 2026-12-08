@@ -242,16 +242,28 @@ summary { cursor: pointer; }
 .guide-page h1 { font-size: clamp(1.8rem, 5vw, 2.7rem); line-height: 1.1; margin: 0 0 1rem; }
 .guide-page h2 { margin: 1.7rem 0 .4rem; }
 .guide-page .guide-actions { margin: 1rem 0; }
-.guide-page table { width: 100%; border-collapse: collapse; margin: 1.6rem 0 1rem; }
-.guide-page caption { text-align: left; font-weight: 600; margin-bottom: .6rem; }
-.guide-page th, .guide-page td { padding: .5rem .25rem; border-bottom: 1px solid var(--line); text-align: right; }
-.guide-page th:first-child { text-align: left; }
+:is(.guide-page, .state-guide) table { width: 100%; border-collapse: collapse; margin: 1.6rem 0 1rem; }
+:is(.guide-page, .state-guide) caption { text-align: left; font-weight: 600; margin-bottom: .6rem; }
+:is(.guide-page, .state-guide) th, :is(.guide-page, .state-guide) td { padding: .5rem .25rem; border-bottom: 1px solid var(--line); text-align: right; }
+:is(.guide-page, .state-guide) th:first-child { text-align: left; }
 .guide-page .byline { margin-top: 2rem; font-size: .85rem; }
 @media (max-width: 480px) {
-  .guide-page table { font-size: .85rem; }
-  .guide-page th, .guide-page td { padding-inline: .15rem; }
+  :is(.guide-page, .state-guide) table { font-size: .85rem; }
+  :is(.guide-page, .state-guide) th, :is(.guide-page, .state-guide) td { padding-inline: .15rem; }
 }
 @media print {
   .guide-page .pay-guide { display: block !important; }
   .guide-page .topbar, .guide-page .guide-actions, .guide-links { display: none; }
+}
+
+.state-nav { display: flex; gap: .65rem; align-items: center; margin: 0 0 .7rem; font-size: .9rem; }
+.state-note { padding: .8rem 1rem; margin-bottom: 1rem; }
+.state-guide h2:not(:first-child) { margin-top: 1.5rem; }
+.state-guide .guide-actions { margin-block: 1rem; }
+.state-list { padding: 0; list-style: none; columns: 3 10rem; column-gap: 1.5rem; }
+.state-list li { break-inside: avoid; }
+.state-list a { display: inline-block; padding-block: .4rem; }
+@media (max-width: 480px) {
+  body[data-work-state] .topbar { flex-wrap: wrap; }
+  body[data-work-state] .brand { flex-basis: 100%; }
 }

@@ -19,8 +19,9 @@ const legacy = {single:'Single',married:'Married',marriedHigher:'Married, withho
 const today = new Date();
 const day = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const newRetirement = () => ({type:'traditional401k',method:'percent',amount:0,includeInNet:false});
+const landingState = document.body.dataset.workState || 'WA';
 const model = {
-  mode:'gross',frequency:'biweekly',payDate:day,workState:'WA',homeState:'WA',differentHome:false,state:{},
+  mode:'gross',frequency:'biweekly',payDate:day,workState:landingState,homeState:landingState,differentHome:false,state:{},
   earnings:[{type:'salary',method:'annual',amount:78000,hours:40}],
   benefits:Object.keys(health).map(type=>({type,method:'dollars',amount:0,includeInNet:false})),
   federal:{status:'single',legacy:false,nonresident:false,multipleJobs:false,dependentCredit:0,otherIncome:0,deductions:0,extra:0,allowances:0,exemptFit:false,exemptSS:false,exemptMedicare:false},
@@ -33,6 +34,13 @@ const examples = {
 };
 if (Object.hasOwn(examples, location.hash)) {
   Object.assign(model, examples[location.hash], {payDate:'2026-12-07'});
+}
+const example = new URLSearchParams(location.search).get('example');
+if (document.body.dataset.workState && example === 'state-wage') {
+  model.grossAmount = Number(document.body.dataset.exampleGross);
+  model.payDate = document.body.dataset.exampleDate;
+} else if (landingState === 'WA' && example === 'washington') {
+  model.payDate = '2026-12-07';
 }
 let active='pay', updatedTimer;
 const read=path=>path.split('.').reduce((value,key)=>value?.[key],model);
@@ -192,7 +200,12 @@ function result(edited = false) {
   clearTimeout(updatedTimer);
   updatedTimer=setTimeout(()=>{const text=caption+' '+amount;if(text!==lastAnnouncement){$('announcement').textContent=text;lastAnnouncement=text;}},500);
 }
-function repaint(edited = false) {renderForms();result(edited);}
+function repaint(edited = false) {
+  renderForms();
+  result(edited);
+  const stateNote = document.querySelector('.state-note');
+  if (stateNote) stateNote.hidden = model.workState !== landingState || model.differentHome;
+}
 function edit(path,value) {
   if(path==='workState'){
     model.state={};
@@ -224,6 +237,12 @@ $('editor').addEventListener('change',e=>{
 document.querySelector('main').addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
   const {openSection,mode,set,value,action:act}=button.dataset;
+  if(button.hasAttribute('data-state-inputs')){
+    active='location';
+    repaint();
+    ($('editor').querySelector('[data-path="state.manualState"]') || $('toggle-location')).focus();
+    return;
+  }
   if(openSection){active=active===openSection?'':openSection;repaint();$('toggle-'+openSection).focus({preventScroll:true});return;}
   if(mode){model.mode=mode;active='pay';repaint();return;}
   if(set){edit(set,value==='true'?true:value==='false'?false:value);repaint(true);document.querySelector('[data-set="'+set+'"][aria-pressed=true]')?.focus({preventScroll:true});return;}

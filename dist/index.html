@@ -8,14 +8,14 @@
   <meta name="description" content="Estimate net pay per paycheck from annual salary, hourly wages, overtime or a bonus. Adjust W-4 withholding, state taxes and benefit deductions.">
   <link rel="canonical" href="https://paycheck.kairodevlab.com/">
   <title>Paycheck Calculator for Salary &amp; Hourly Take-Home Pay | Kairo Dev Lab</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/calculator.svg">
-  <link rel="stylesheet" href="./site.css">
-  <script type="module" src="./app.mjs"></script>
+  <link rel="icon" type="image/svg+xml" href="/assets/calculator.svg">
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/app.mjs"></script>
 </head>
 <body>
   <main class="workspace">
     <header class="topbar glass">
-      <div class="brand"><span class="brand-icon"><img src="./assets/calculator.svg" width="26" height="26" alt=""></span><h1>Paycheck calculator</h1></div>
+      <div class="brand"><span class="brand-icon"><img src="/assets/calculator.svg" width="26" height="26" alt=""></span><h1>Paycheck calculator</h1></div>
       <div class="mode-switch segmented" role="group" aria-label="Calculation mode">
         <button type="button" data-mode="gross" aria-pressed="true">Gross pay</button>
         <button type="button" data-mode="net" aria-pressed="false">Itemized earnings</button>
@@ -26,6 +26,7 @@
       <button class="line-button" type="button" data-analytics="yes">Allow</button>
       <button class="line-button" type="button" data-analytics="no">Decline</button>
     </section>
+
     <div class="layout">
       <div class="editor glass" id="editor" aria-label="Paycheck inputs"></div>
       <aside class="summary glass" id="result" aria-label="Paycheck estimate" tabindex="-1"></aside>
@@ -40,8 +41,9 @@
       <p>Biweekly means every two weeks, typically 26 checks a year. Twice a month means 24 checks. At a $78,000 annual salary, the calculator starts with $3,000 gross per biweekly check or $3,250 gross per twice-monthly check. If you already know the gross amount on your pay stub, choose <strong>One paycheck</strong>.</p>
       <h3>What changes the estimate?</h3>
       <p>Your pay date selects the 2025 or 2026 tax rules. Adjust federal withholding using your W-4, then enter the benefits deducted from this check. State and local coverage depends on where you live and work. A partial estimate identifies any missing deductions. You can inspect the agency sources below your result. <a href="https://www.irs.gov/forms-pubs/about-publication-15-t">IRS federal withholding methods</a></p>
-      <nav class="guide-links" aria-label="Paycheck guides"><a href="/biweekly-vs-semimonthly-pay/">Biweekly vs. semimonthly pay</a><a href="/washington-paycheck-deductions/">Washington paycheck deductions in 2026</a></nav>
+      <nav class="guide-links" aria-label="Paycheck guides"><a href="/states/">Paycheck calculators by state</a><a href="/biweekly-vs-semimonthly-pay/">Biweekly vs. semimonthly pay</a><a href="/washington-paycheck-deductions/">Washington paycheck deductions in 2026</a></nav>
     </section>
+
     <footer class="site-footer"><span>Kairo Dev Lab</span> <button class="line-button" type="button" id="analytics-settings" hidden>Analytics settings</button></footer>
   </main>
   <dialog class="glass pay-calendar" id="pay-calendar" aria-label="Choose pay date">

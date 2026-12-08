@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="google-site-verification" content="_VdOeUFZxqeLFzYsx0nTqV7EIE1BF1D-Lq99pDF_Tq0">
+  <meta name="theme-color" content="#302619">
+  <meta name="description" content="{{description}}">
+  <link rel="canonical" href="{{canonical}}">
+  <title>{{title}}</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/calculator.svg">
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body{{attributes}}>
+  <main class="workspace">
+    <header class="topbar glass">
+      <div class="brand"><span class="brand-icon"><img src="/assets/calculator.svg" width="26" height="26" alt=""></span><h1>{{heading}}</h1></div>
+      <div class="mode-switch segmented" role="group" aria-label="Calculation mode">
+        <button type="button" data-mode="gross" aria-pressed="true">Gross pay</button>
+        <button type="button" data-mode="net" aria-pressed="false">Itemized earnings</button>
+      </div>
+    </header>
+    <section id="analytics-choice" class="analytics-choice glass" aria-label="Optional analytics" hidden>
+      <p>Allow Google Analytics to measure visits and calculator use? Your pay and tax entries stay in your browser.</p>
+      <button class="line-button" type="button" data-analytics="yes">Allow</button>
+      <button class="line-button" type="button" data-analytics="no">Decline</button>
+    </section>
+{{stateIntro}}
+    <div class="layout">
+      <div class="editor glass" id="editor" aria-label="Paycheck inputs"></div>
+      <aside class="summary glass" id="result" aria-label="Paycheck estimate" tabindex="-1"></aside>
+    </div>
+    <button class="mobile-total" type="button" aria-controls="result" id="mobile-total" hidden></button>
+    <div class="sr-only" role="status" aria-live="polite" id="announcement"></div>
+    <noscript>Enable JavaScript to calculate your paycheck in your browser.</noscript>
+{{guide}}
+    <footer class="site-footer"><span>Kairo Dev Lab</span> <button class="line-button" type="button" id="analytics-settings" hidden>Analytics settings</button></footer>
+  </main>
+  <dialog class="glass pay-calendar" id="pay-calendar" aria-label="Choose pay date">
+    <div class="calendar-head">
+      <button type="button" data-calendar="previous" aria-label="Previous month">‹</button>
+      <button type="button" data-calendar="months" aria-live="polite"></button>
+      <button type="button" data-calendar="next" aria-label="Next month">›</button>
+    </div>
+    <div class="calendar-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+    <div class="calendar-grid" role="group" aria-label="Choose a date or month"></div>
+    <div class="calendar-foot"><button type="button" data-calendar="clear">Clear</button><button type="button" data-calendar="today">Today</button><button type="button" data-calendar="close">Close</button></div>
+  </dialog>
+</body>
+</html>

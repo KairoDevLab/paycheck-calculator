@@ -1,0 +1,97 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { calculate } from '../dist/engine.mjs';
+import { fieldsForState, jurisdictions } from '../dist/jurisdictions.mjs';
+import weeklyWages from '../content/weekly-wages-2026-q2.json' with { type: 'json' };
+import withholdingGuides from '../content/state-withholding-links.json' with { type: 'json' };
+
+const origin = 'https://paycheck.kairodevlab.com';
+const wageSource = 'https://www.bls.gov/news.release/archives/cewqtr_12022026.htm';
+const states = jurisdictions.filter(({code}) => code !== 'DC' && code !== 'PR');
+const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const money = value => value.toLocaleString('en-US', {style:'currency', currency:'USD'});
+const link = (url, label) => `<a href="${escape(url)}">${escape(label)}</a>`;
+const read = file => readFile(new URL('../'+file, import.meta.url), 'utf8');
+const output = new URL('../dist/', import.meta.url);
+const calculator = await read('templates/calculator.html');
+const directory = await read('templates/states.html');
+const homeGuide = await read('content/home.html');
+const washingtonGuide = await read('content/washington.html');
+
+function render(template, parts) {
+  return template.replace(/{{(\w+)}}/g, (_, key) => {
+    if (!Object.hasOwn(parts, key)) throw Error('Missing template value: '+key);
+    return parts[key];
+  });
+}
+
+const paths = new Set(['/biweekly-vs-semimonthly-pay/']);
+async function page(path, html) {
+  if (paths.has(path)) throw Error('Duplicate route: '+path);
+  paths.add(path);
+  const dir = new URL('.'+path, output);
+  await mkdir(dir, {recursive:true});
+  await writeFile(new URL('index.html', dir), html);
+}
+
+await page('/', render(calculator, {
+  heading:'Paycheck calculator', title:'Paycheck Calculator for Salary &amp; Hourly Take-Home Pay | Kairo Dev Lab',
+  description:'Estimate net pay per paycheck from annual salary, hourly wages, overtime or a bonus. Adjust W-4 withholding, state taxes and benefit deductions.',
+  canonical:origin+'/', attributes:'', guide:homeGuide, stateIntro:'',
+}));
+
+const directoryGroups = {automatic:[], manual:[]};
+for (const {code,name} of states) {
+  const weekly = weeklyWages[name];
+  if (!Number.isInteger(weekly) || weekly <= 0) throw Error('Missing BLS wage for '+name);
+  const gross = 2 * weekly;
+  const exampleDate = '2026-06-26';
+  const result = calculate({mode:'gross', frequency:'biweekly', workState:code, homeState:code, payDate:exampleDate,
+    earnings:[{type:'salary',method:'period',amount:gross}], federal:{status:'single'}});
+  const manual = result.region.coverage === 'unavailable';
+  if (manual && !withholdingGuides[code]) throw Error('Missing withholding guide for '+code);
+  const path = code === 'WA' ? '/washington-paycheck-deductions/' : '/states/'+name.toLowerCase().replaceAll(' ','-')+'/';
+  const heading = name+' paycheck calculator';
+  directoryGroups[manual ? 'manual' : 'automatic'].push('<li>'+link(path,name)+'</li>');
+
+  const firstElection = fieldsForState(code, 2026)[0];
+  const note = manual
+    ? 'Federal taxes are calculated automatically. Enter '+name+' withholding, local taxes and employee insurance from one pay stub.'
+    : result.region.notice || (firstElection ? 'In State and local taxes, review “'+firstElection.label+'” against your payroll elections.' : '');
+  const stateSources = manual ? [link(withholdingGuides[code],name+' withholding guidance')] :
+    result.region.sources.map(({url,label}) => link(url,label));
+  const rows = [
+    ['Gross pay for two weeks',gross], ...result.taxes.map(({label,amount}) => [label,-amount]),
+    [manual ? 'Pay before state and local deductions' : result.partial ? 'Take-home before missing deductions' : 'Estimated take-home',result.net],
+  ];
+  const table = rows.map(([label,amount]) => `<tr><th scope="row">${escape(label)}</th><td>${money(amount)}</td></tr>`).join('\n');
+  const guide = `<article class="pay-guide glass state-guide">
+      <h2>A biweekly paycheck in ${name}</h2>
+      <p>At the statewide average weekly wage of ${money(weekly)}, two weeks of gross pay come to ${money(gross)}. This example uses the average for covered jobs in April–June 2026. ${link(wageSource,'BLS state wage data, Table 3')}</p>
+      <table><caption>${name} paycheck for June 26, 2026</caption><thead><tr><th scope="col">Pay-stub line</th><th scope="col">Amount</th></tr></thead><tbody>${table}</tbody></table>
+      <p>${manual ? 'The example excludes state withholding, local taxes and state insurance. Enter the amounts for one check to include them. ' : escape(result.region.notice)+' '}Assumes you live and work in ${name}, file a current W-4 as single, use the default state elections and have no benefits, extra withholding or prior taxable wages.</p>
+      <p class="guide-actions">${link('?example=state-wage#editor','Load this example in the calculator')}</p>
+      <h3>${name} withholding sources</h3>
+      <ul>${stateSources.map(item => '<li>'+item+'</li>').join('')}<li>${link('https://www.irs.gov/forms-pubs/about-publication-15-t','IRS federal withholding methods')}</li></ul>
+      <nav class="guide-links" aria-label="Related calculators and guides">${link('/states/','All state paycheck calculators')} ${link('/biweekly-vs-semimonthly-pay/','Biweekly vs. semimonthly pay')}</nav>
+    </article>`;
+  const description = manual
+    ? `Estimate a ${name} salary or hourly paycheck with federal taxes and benefits. Enter state and local deductions from your pay stub and compare a worked example.`
+    : `Calculate take-home pay for a ${name} salary or hourly paycheck. See employee deductions and a worked biweekly example with official withholding sources.`;
+  await page(path, render(calculator, {
+    heading, title:escape(name+' Paycheck Calculator for Salary & Hourly Pay | Kairo Dev Lab'), description, canonical:origin+path,
+    attributes:` data-work-state="${code}" data-example-gross="${gross}" data-example-date="${exampleDate}"`,
+    stateIntro:`<nav class="state-nav" aria-label="Calculator navigation">${link('/','Paycheck calculator')} <span aria-hidden="true">/</span> ${link('/states/','All states')}</nav>
+    <p class="state-note glass">${escape(note)}${manual ? ' <button class="line-button" type="button" data-state-inputs>Enter pay-stub deductions</button>' : ''}</p>`,
+    guide:code === 'WA' ? washingtonGuide+guide : guide,
+  }));
+}
+
+const group = (title,description,items) => `<section><h2>${title}</h2><p>${description}</p><ul class="state-list">${items.join('\n')}</ul></section>`;
+await page('/states/', render(directory, {directory:`<article class="pay-guide glass">
+  <h1>Paycheck calculators by state</h1>
+  <p>Choose the state where you work to estimate one salary or hourly paycheck. Each calculator starts with the same home and work state. You can change your residence in State and local taxes.</p>
+  ${group('States with automatic rules','For 2026 paychecks. Some localities, insurance elections and cross-state situations need additional information.',directoryGroups.automatic)}
+  ${group('States with pay-stub inputs','Federal taxes and benefits are calculated for you. Enter state withholding, local taxes and employee insurance from one pay stub.',directoryGroups.manual)}
+</article>`}));
+await writeFile(new URL('sitemap.xml',output), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
+  [...paths].sort().map(path => '  <url><loc>'+origin+path+'</loc></url>').join('\n')+'\n</urlset>\n');

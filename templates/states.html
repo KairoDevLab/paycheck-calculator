@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#302619">
+  <title>Paycheck Calculators by State | Kairo Dev Lab</title>
+  <meta name="description" content="Choose from all 50 state paycheck calculators. See which states calculate withholding automatically and where to enter deductions from your pay stub.">
+  <link rel="canonical" href="https://paycheck.kairodevlab.com/states/">
+  <link rel="icon" href="/assets/calculator.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/analytics.mjs"></script>
+</head>
+<body>
+  <main class="workspace guide-page">
+    <nav class="topbar glass" aria-label="Site"><a href="/">Paycheck calculator</a></nav>
+    <section id="analytics-choice" class="analytics-choice glass" aria-label="Optional analytics" hidden>
+      <p>Allow Google Analytics to measure visits and calculator use? Your pay and tax entries stay in your browser.</p>
+      <button class="line-button" type="button" data-analytics="yes">Allow</button>
+      <button class="line-button" type="button" data-analytics="no">Decline</button>
+    </section>
+    {{directory}}
+    <footer class="site-footer"><span>Kairo Dev Lab</span> <button class="line-button" type="button" id="analytics-settings" hidden>Analytics settings</button></footer>
+  </main>
+</body>
+</html>
