@@ -17,3 +17,9 @@ The result labels partial estimates and explains missing rules. You can enter kn
 Use Node.js 24 to run `npm test` and `node --check dist/app.mjs`. Use `npm start` with Python 3 available to serve the site at `http://127.0.0.1:4173`. There are no package installation or build steps.
 
 GitHub Actions tests pull requests and publishes the tested contents of `dist/` to GitHub Pages on pushes to `main`.
+
+## Organic search measurement
+
+The homepage includes a crawlable pay-frequency example, a canonical URL and a sitemap at `/sitemap.xml`. In Google Search Console, use the HTTPS URL-prefix property's **Performance → Search results** report for queries, impressions, clicks and click-through rate.
+
+The **Paycheck Calculator** GA4 property measures visits on the production hostname after a visitor allows analytics. **Reports → Acquisition → Traffic acquisition** shows traffic by session channel. Filter to **Organic Search** and use the `estimate_updated` event to count consenting visits with a successfully recalculated estimate. The event fires at most once per page load after an input edit. The tag receives no pay amounts, elections or benefit values. Enhanced measurement is off. Visitors can change their choice in **Analytics settings**. Search Console clicks include visitors who decline analytics, so the two totals can differ.

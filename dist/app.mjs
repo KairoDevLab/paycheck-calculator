@@ -1,3 +1,4 @@
+import { recordEstimate } from './analytics.mjs';
 import { calculate, periodsByFrequency } from './engine.mjs';
 import { jurisdictions, fieldsForState } from './jurisdictions.mjs';
 
@@ -132,7 +133,7 @@ function sourceDetails(r) {
   return '<details class="sources"><summary>Assumptions and tax sources</summary><p>Pay date '+esc(model.payDate)+'. Prior wages default to zero. Estimates use the elections entered and employee deductions only.</p><ul>'+list.map(s=>'<li><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.label)+'</a></li>').join('')+'</ul></details>';
 }
 let lastAnnouncement='';
-function result() {
+function result(edited = false) {
   let amount='',caption='',content='';
   const previousSources=$('result').querySelector('.sources')?.open;
   const invalid=$('editor').querySelector('input:invalid');
@@ -166,6 +167,7 @@ function result() {
       (notes.length?'<div class="coverage-note">'+notes.map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>':'')+sourceDetails(r);
     const note=document.querySelector('[data-region-note]'); if(note) note.textContent=r.region?.notice||'This estimate includes the verified rules for the selected location.';
     document.querySelectorAll('[data-benefit-amount]').forEach(el=>{const b=model.benefits[Number(el.dataset.benefitAmount)];el.textContent=dollars(b.method==='percent'?r.gross*Number(b.amount)/100:Number(b.amount))+' requested per paycheck';});
+    if (edited) recordEstimate();
     caption='Net per paycheck'+(partial?' · Partial':'');
   } catch(e) {
     amount='—';caption='Estimate';
@@ -181,7 +183,7 @@ function result() {
   clearTimeout(updatedTimer);
   updatedTimer=setTimeout(()=>{const text=caption+' '+amount;if(text!==lastAnnouncement){$('announcement').textContent=text;lastAnnouncement=text;}},500);
 }
-function repaint() {renderForms();result();}
+function repaint(edited = false) {renderForms();result(edited);}
 function edit(path,value) {
   if(path==='workState'){
     model.state={};
@@ -201,13 +203,13 @@ function edit(path,value) {
 }
 $('editor').addEventListener('input',e=>{
   const el=e.target;
-  if(el.matches('input[type=number][data-path]')){edit(el.dataset.path,el.value===''?0:el.valueAsNumber);result();}
+  if(el.matches('input[type=number][data-path]')){edit(el.dataset.path,el.value===''?0:el.valueAsNumber);result(true);}
 });
 $('editor').addEventListener('change',e=>{
   const el=e.target;if(!el.dataset.path||el.type==='number')return;
   edit(el.dataset.path,el.type==='checkbox'?el.checked:el.value);
   const openDetails=el.closest('details')?.querySelector('summary')?.textContent;
-  repaint();
+  repaint(true);
   if(openDetails)for(const d of $('editor').querySelectorAll('details'))if(d.querySelector('summary').textContent===openDetails)d.open=true;
   $('editor').querySelector('[data-path="'+el.dataset.path+'"]')?.focus({preventScroll:true});
 });
@@ -216,7 +218,7 @@ document.querySelector('main').addEventListener('click',e=>{
   const {openSection,mode,set,value,action:act}=button.dataset;
   if(openSection){active=active===openSection?'':openSection;repaint();$('toggle-'+openSection).focus({preventScroll:true});return;}
   if(mode){model.mode=mode;active='pay';repaint();return;}
-  if(set){edit(set,value==='true'?true:value==='false'?false:value);repaint();document.querySelector('[data-set="'+set+'"][aria-pressed=true]')?.focus({preventScroll:true});return;}
+  if(set){edit(set,value==='true'?true:value==='false'?false:value);repaint(true);document.querySelector('[data-set="'+set+'"][aria-pressed=true]')?.focus({preventScroll:true});return;}
   if(!act)return;
   let focus='';
   if(act==='add-earning'||act==='add-overtime'){

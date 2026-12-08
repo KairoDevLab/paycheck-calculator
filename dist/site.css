@@ -136,6 +136,14 @@ summary { cursor: pointer; }
 .sources p, .sources li { overflow-wrap: anywhere; }
 .sources ul { padding-left: 17px; margin: 6px 0 1px; }
 .sources a:hover { color: white; }
+.pay-guide { margin-top: 18px; padding: clamp(20px, 2.8vw, 38px); }
+.pay-guide h2 { font-size: 1.3rem; }
+.pay-guide h3 { margin: 1.2rem 0 .35rem; font-size: 1rem; }
+.pay-guide p { max-width: 76ch; margin-top: .45rem; color: var(--muted); }
+.analytics-choice, .site-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.analytics-choice { padding: .8rem 1rem; margin-bottom: 14px; }
+.analytics-choice p { flex: 1 1 23rem; font-size: .9rem; }
+.site-footer { justify-content: space-between; padding: 1rem; color: var(--ink); }
 .mobile-total { display: none; }
 
 @supports not (backdrop-filter: blur(1px)) {
@@ -202,7 +210,7 @@ summary { cursor: pointer; }
 @media print {
   :root { color-scheme: light; }
   body { color: #171510; background: white; }
-  body::before, .editor, .mode-switch, .mobile-total { display: none !important; }
+  body::before, .editor, .mode-switch, .mobile-total, .pay-guide, .site-footer, .analytics-choice { display: none !important; }
   .workspace, .layout { display: block; width: auto; margin: 0; padding: 0; }
   .glass, .result-inner { background: white; border: 0; box-shadow: none; backdrop-filter: none; }
   .period, .delta, .sources, .coverage-note { color: #393630; }
