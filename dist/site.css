@@ -216,3 +216,23 @@ summary { cursor: pointer; }
   .period, .delta, .sources, .coverage-note { color: #393630; }
   .ledger > div { border-color: #bbb; }
 }
+
+.guide-page { max-width: 850px; }
+.guide-page .topbar, .guide-links, .guide-actions { display: flex; flex-wrap: wrap; gap: .65rem 1.5rem; }
+.guide-links { margin-top: 1rem; }
+.guide-page h1 { font-size: clamp(1.8rem, 5vw, 2.7rem); line-height: 1.1; margin: 0 0 1rem; }
+.guide-page h2 { margin: 1.7rem 0 .4rem; }
+.guide-page .guide-actions { margin: 1rem 0; }
+.guide-page table { width: 100%; border-collapse: collapse; margin: 1.6rem 0 1rem; }
+.guide-page caption { text-align: left; font-weight: 600; margin-bottom: .6rem; }
+.guide-page th, .guide-page td { padding: .5rem .25rem; border-bottom: 1px solid var(--line); text-align: right; }
+.guide-page th:first-child { text-align: left; }
+.guide-page .byline { margin-top: 2rem; font-size: .85rem; }
+@media (max-width: 480px) {
+  .guide-page table { font-size: .85rem; }
+  .guide-page th, .guide-page td { padding-inline: .15rem; }
+}
+@media print {
+  .guide-page .pay-guide { display: block !important; }
+  .guide-page .topbar, .guide-page .guide-actions, .guide-links { display: none; }
+}

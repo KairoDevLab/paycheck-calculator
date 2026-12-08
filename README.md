@@ -20,6 +20,6 @@ GitHub Actions tests pull requests and publishes the tested contents of `dist/` 
 
 ## Organic search measurement
 
-The homepage includes a crawlable pay-frequency example, a canonical URL and a sitemap at `/sitemap.xml`. In Google Search Console, use the HTTPS URL-prefix property's **Performance → Search results** report for queries, impressions, clicks and click-through rate.
+The homepage defaults to Washington for work and residence. The pay-frequency and Washington deduction guides have their own canonical URLs, worked examples and calculator links. All three pages are listed in `/sitemap.xml`. The root-level IndexNow key file proves site ownership for URL-change notifications. In Google Search Console, use the HTTPS URL-prefix property's **Performance → Search results** report for queries, impressions, clicks and click-through rate.
 
 The **Paycheck Calculator** GA4 property measures visits on the production hostname after a visitor allows analytics. **Reports → Acquisition → Traffic acquisition** shows traffic by session channel. Filter to **Organic Search** and use the `estimate_updated` event to count consenting visits with a successfully recalculated estimate. The event fires at most once per page load after an input edit. The tag receives no pay amounts, elections or benefit values. Enhanced measurement is off. Visitors can change their choice in **Analytics settings**. Search Console clicks include visitors who decline analytics, so the two totals can differ.

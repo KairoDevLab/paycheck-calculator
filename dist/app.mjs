@@ -19,12 +19,20 @@ const today = new Date();
 const day = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const newRetirement = () => ({type:'traditional401k',method:'percent',amount:0,includeInNet:false});
 const model = {
-  mode:'gross',frequency:'biweekly',payDate:day,workState:'TX',homeState:'TX',differentHome:false,state:{},
+  mode:'gross',frequency:'biweekly',payDate:day,workState:'WA',homeState:'WA',differentHome:false,state:{},
   earnings:[{type:'salary',method:'annual',amount:78000,hours:40}],
   benefits:Object.keys(health).map(type=>({type,method:'dollars',amount:0,includeInNet:false})),
   federal:{status:'single',legacy:false,nonresident:false,multipleJobs:false,dependentCredit:0,otherIncome:0,deductions:0,extra:0,allowances:0,exemptFit:false,exemptSS:false,exemptMedicare:false},
   ytd:{ss:0,medicare:0,supplemental:0,state:0},grossAmount:3000,grossBasis:'period',payType:'salary',flatBonus:false,
 };
+const examples = {
+  '#biweekly-example': {workState:'TX', homeState:'TX', grossBasis:'annual', grossAmount:78000, frequency:'biweekly'},
+  '#semimonthly-example': {workState:'TX', homeState:'TX', grossBasis:'annual', grossAmount:78000, frequency:'semimonthly'},
+  '#washington-example': {workState:'WA', homeState:'WA'},
+};
+if (Object.hasOwn(examples, location.hash)) {
+  Object.assign(model, examples[location.hash], {payDate:'2026-12-07'});
+}
 let active='pay', updatedTimer;
 const read=path=>path.split('.').reduce((value,key)=>value?.[key],model);
 function assign(path,value) {

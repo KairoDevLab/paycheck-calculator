@@ -26,7 +26,7 @@ function enable() {
   });
   tag('js', new Date());
   tag('config', measurementId, {
-    page_location: 'https://' + host + '/',
+    page_location: document.querySelector('link[rel="canonical"]').href,
     page_referrer: document.referrer ? new URL(document.referrer).origin : '',
     cookie_domain: 'none',
     allow_google_signals: false,
@@ -74,6 +74,6 @@ if (location.origin === 'https://' + host) {
     if (choice === 'yes') enable();
     else disable();
     panel.hidden = true;
-    document.querySelector('[data-mode][aria-pressed="true"]').focus({preventScroll:true});
+    (document.querySelector('[data-mode][aria-pressed="true"]') || document.querySelector('.topbar a')).focus({preventScroll:true});
   });
 }
