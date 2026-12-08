@@ -1,4 +1,4 @@
-import { calculate } from './engine.mjs';
+import { calculate, periodsByFrequency } from './engine.mjs';
 import { jurisdictions, fieldsForState } from './jurisdictions.mjs';
 
 const $ = id => document.getElementById(id);
@@ -6,7 +6,7 @@ const dollars = n => n.toLocaleString('en-US', {style:'currency',currency:'USD'}
 const compact = n => Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const frequencies = {weekly:'Weekly',biweekly:'Every two weeks',semimonthly:'Twice a month',monthly:'Monthly'};
-const periods = {weekly:52,biweekly:26,semimonthly:24,monthly:12};
+const salaryBases = {annual:'Annual salary',period:'One paycheck'};
 const types = {salary:'Salary',hourly:'Hourly',overtime:'Overtime (1.5×)',double:'Double time (2×)'};
 const health = {medical:'Medical',dental:'Dental',vision:'Vision',healthFsa:'Healthcare FSA',dependentFsa:'Dependent care FSA',hsa:'Healthcare HSA'};
 const retirement = {traditional401k:'Traditional 401(k)',roth401k:'Roth 401(k)',traditional403b:'Traditional 403(b)',roth403b:'Roth 403(b)'};
@@ -18,11 +18,11 @@ const today = new Date();
 const day = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const newRetirement = () => ({type:'traditional401k',method:'percent',amount:0,includeInNet:false});
 const model = {
-  mode:'net',frequency:'biweekly',payDate:day,workState:'TX',homeState:'TX',differentHome:false,state:{},
+  mode:'gross',frequency:'biweekly',payDate:day,workState:'TX',homeState:'TX',differentHome:false,state:{},
   earnings:[{type:'salary',method:'annual',amount:78000,hours:40}],
   benefits:Object.keys(health).map(type=>({type,method:'dollars',amount:0,includeInNet:false})),
   federal:{status:'single',legacy:false,nonresident:false,multipleJobs:false,dependentCredit:0,otherIncome:0,deductions:0,extra:0,allowances:0,exemptFit:false,exemptSS:false,exemptMedicare:false},
-  ytd:{ss:0,medicare:0,supplemental:0,state:0},target:2450.12,targetMethod:'period',grossUpType:'salary',flatBonus:false,
+  ytd:{ss:0,medicare:0,supplemental:0,state:0},grossAmount:3000,grossBasis:'period',payType:'salary',flatBonus:false,
 };
 let active='pay', updatedTimer;
 const read=path=>path.split('.').reduce((value,key)=>value?.[key],model);
@@ -56,12 +56,12 @@ const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke
 const names={pay:'Pay details',federal:'Federal withholding',location:'State and local taxes',benefits:'Benefits'};
 function summaries() {
   const first=model.earnings[0];
-  const grossLabel=model.mode==='grossUp'?dollars(Number(model.target))+' net target':model.earnings.length>1?model.earnings.length+' earnings':first.type==='salary'?'$'+compact(first.amount)+(first.method==='annual'?' per year':' per paycheck'):'$'+compact(first.amount)+' per hour';
+  const grossLabel=model.mode==='gross'?dollars(Number(model.grossAmount))+(model.grossBasis==='annual'?' gross per year':' gross per paycheck'):model.earnings.length>1?model.earnings.length+' earnings':first.type==='salary'?'$'+compact(first.amount)+(first.method==='annual'?' per year':' per paycheck'):'$'+compact(first.amount)+' per hour';
   const adjustments=model.benefits.filter(b=>Number(b.amount)>0);
   const b=adjustments[0];
   return {
     pay:grossLabel+' · '+frequencies[model.frequency],
-    federal:model.flatBonus&&model.mode==='grossUp'&&model.grossUpType==='bonus'?'Supplemental bonus withholding':(model.federal.exemptFit?'Income tax exempt':({single:'Single',married:'Married',head:'Head of household',marriedHigher:'Married at single rate'}[model.federal.status]))+' · '+(model.federal.extra?dollars(Number(model.federal.extra))+' extra per check':model.federal.legacy?'Legacy W-4':'W-4'),
+    federal:model.flatBonus&&model.mode==='gross'&&model.payType==='bonus'?'Supplemental bonus withholding':(model.federal.exemptFit?'Income tax exempt':({single:'Single',married:'Married',head:'Head of household',marriedHigher:'Married at single rate'}[model.federal.status]))+' · '+(model.federal.extra?dollars(Number(model.federal.extra))+' extra per check':model.federal.legacy?'Legacy W-4':'W-4'),
     location:stateNames[model.workState]+(model.differentHome?' · Lives in '+stateNames[model.homeState]:' · Same home and work state'),
     benefits:b?(adjustments.length>1?adjustments.length+' deductions':(health[b.type]||retirement[b.type])+' · '+(b.method==='percent'?compact(b.amount)+'%':dollars(Number(b.amount)))):'None added',
   };
@@ -69,21 +69,20 @@ function summaries() {
 function earningsRow(row,i) {
   const path='earnings.'+i+'.';
   const chooseType=i===0?segment('Pay type',path+'type',{salary:'Salary',hourly:'Hourly'}):select('Earning type',path+'type',types);
-  const amount=row.type==='salary'?fields(field(row.method==='annual'?'Annual salary ($)':'Salary per paycheck ($)',path+'amount'),select('Salary basis',path+'method',{annual:'Per year',period:'Per paycheck'})):
+  const amount=row.type==='salary'?fields(select('Amount entered for',path+'method',salaryBases),field(row.method==='annual'?'Annual gross salary ($)':'Gross pay for one paycheck ($)',path+'amount')):
     fields(field(row.type==='hourly'?'Hourly rate ($)':'Base hourly rate ($)',path+'amount'),field('Hours',path+'hours'));
   return '<div class="repeat-row">'+chooseType+amount+(i>0?action('Remove earning','remove-earning-'+i):'')+'</div>';
 }
 function payForm() {
-  const reverse=model.mode==='grossUp';
-  const base=reverse?segment('Gross-up pay type','grossUpType',{salary:'Salary',bonus:'Bonus'})+
-    fields(field('Desired take-home ($)','target'),model.grossUpType==='salary'?select('Target basis','targetMethod',{period:'Per paycheck',annual:'Per year'}):'')+
-    (model.grossUpType==='bonus'?check('Use supplemental flat withholding','flatBonus'):''):
+  const base=model.mode==='gross'?segment('Pay type','payType',{salary:'Salary',bonus:'Bonus'})+
+    fields(model.payType==='salary'?select('Amount entered for','grossBasis',salaryBases):'',field(model.payType==='bonus'?'Gross bonus ($)':model.grossBasis==='annual'?'Annual gross salary ($)':'Gross pay for one paycheck ($)','grossAmount'))+
+    (model.payType==='bonus'?check('Use supplemental flat withholding','flatBonus'):''):
     model.earnings.map(earningsRow).join('')+'<div class="row-actions">'+action('+ Add earnings','add-earning')+action('+ Add overtime','add-overtime')+'</div>';
   return base+fields(select('Pay frequency','frequency',frequencies),field('Pay date','payDate',{type:'date'}))+select('Work state or territory','workState',stateNames)+
     advanced('Prior taxable wages this year','<p class="note">Enter wages already paid by this employer before this paycheck. These amounts determine wage caps.</p>',fields(field('Social Security wages ($)','ytd.ss'),field('Medicare wages ($)','ytd.medicare'),field('State taxable wages ($)','ytd.state'),field('Supplemental wages ($)','ytd.supplemental')));
 }
 function federalForm() {
-  const f=model.federal, flat=model.mode==='grossUp'&&model.grossUpType==='bonus'&&model.flatBonus, pr=model.workState==='PR'&&model.homeState==='PR';
+  const f=model.federal, flat=model.mode==='gross'&&model.payType==='bonus'&&model.flatBonus, pr=model.workState==='PR'&&model.homeState==='PR';
   const exemptionFields=check('Exempt from Social Security','federal.exemptSS')+check('Exempt from Medicare','federal.exemptMedicare');
   if(pr) return '<p class="note">The Puerto Rico resident estimate assumes private-sector earnings from work in Puerto Rico. Territorial elections are under State and local taxes.</p>'+exemptionFields;
   if(flat) return '<p class="note">Supplemental flat withholding is selected in Pay details.</p>'+check('Exempt from federal income tax','federal.exemptFit')+exemptionFields;
@@ -96,20 +95,25 @@ function federalForm() {
 }
 function locationForm() {
   const schema=fieldsForState(model.workState,Number(model.payDate.slice(0,4)),model.homeState,model);
-  const local=schema.map(s=>s.type==='select'?select(s.label,'state.'+s.key,s.options,s.default):s.type==='checkbox'?check(s.label,'state.'+s.key,s.default):field(s.label,'state.'+s.key,{fallback:s.default??0,min:s.min??0,max:s.max,step:s.step??'0.01'}));
+  const inputs = schema.filter(s => s.type !== 'checkbox').map(s => {
+    const path = 'state.' + s.key;
+    return s.type === 'select' ? select(s.label, path, s.options, s.default)
+      : field(s.label, path, {fallback:s.default ?? 0, min:s.min ?? 0, max:s.max, step:s.step ?? '0.01'});
+  });
+  const elections = schema.filter(s => s.type === 'checkbox').map(s => check(s.label, 'state.' + s.key, s.default));
   return select('Work state or territory','workState',stateNames)+check('I live in another state or territory','differentHome')+(model.differentHome?select('Home state or territory','homeState',stateNames):'')+
-    (local.length?'<div class="fields">'+local.join('')+'</div>':'')+'<p class="note" data-region-note></p>';
+    (inputs.length ? fields(...inputs) : '')+
+    (elections.length ? '<div class="check-list">'+elections.join('')+'</div>' : '')+'<p class="note" data-region-note></p>';
 }
 function benefitsForm() {
-  const rev=model.mode==='grossUp';
   const entries=model.benefits.flatMap((b,i)=>{
     if(health[b.type]) return [];
     const path='benefits.'+i+'.';
     return '<div class="repeat-row"><div class="row-title"><h3 class="subheading">Retirement contribution</h3>'+action('Remove','remove-benefit-'+i)+'</div>'+select('Plan',path+'type',retirement)+
       segment('Contribution basis',path+'method',{percent:'Percent',dollars:'Dollars'})+field(b.method==='percent'?'Contribution per paycheck (%)':'Contribution per paycheck ($)',path+'amount',b.method==='percent'?{max:100}:{})+
-      '<p class="note" data-benefit-amount="'+i+'"></p>'+(rev?check('Include this deduction in the net target',path+'includeInNet'):'')+'</div>';
+      '<p class="note" data-benefit-amount="'+i+'"></p>'+'</div>';
   }).join('');
-  const welfare=model.benefits.flatMap((b,i)=>health[b.type]?['<div>'+field(health[b.type]+' / paycheck ($)','benefits.'+i+'.amount')+(rev?check('Include '+health[b.type]+' in net target','benefits.'+i+'.includeInNet'):'')+'</div>']:[]).join('');
+  const welfare=model.benefits.flatMap((b,i)=>health[b.type]?[field(health[b.type]+' / paycheck ($)','benefits.'+i+'.amount')]:[]).join('');
   return entries+action('+ Add retirement contribution','add-benefit')+advanced('Health and insurance','<div class="fields">'+welfare+'</div>')+'<p class="note">Use the amount deducted from this paycheck. Contribution limits and eligibility depend on your plan.</p>';
 }
 const forms={pay:payForm,federal:federalForm,location:locationForm,benefits:benefitsForm};
@@ -130,31 +134,39 @@ function sourceDetails(r) {
 let lastAnnouncement='';
 function result() {
   let amount='',caption='',content='';
-  const reverse=model.mode==='grossUp';
   const previousSources=$('result').querySelector('.sources')?.open;
   const invalid=$('editor').querySelector('input:invalid');
   try {
     if(invalid) throw new Error('Check '+invalid.closest('label').querySelector('span').textContent+' in the open section.');
-    const r=calculate(model);
+    const input=model.mode==='gross'?{...model,earnings:[{type:'salary',method:model.grossBasis,amount:model.grossAmount}]}:model;
+    const r=calculate(input);
     const partial=r.region?.coverage!=='complete'||r.partial;
-    const title=reverse?(partial?'Partial gross-up estimate':'Estimated gross pay'):(partial?'Partial take-home estimate':'Estimated take-home');
-    amount=dollars(reverse?r.gross:r.net);
-    caption=frequencies[model.frequency].toLowerCase();
+    const title=partial?'Partial take-home estimate':'Estimated take-home';
+    amount=dollars(r.net);
+    caption='per paycheck · '+frequencies[model.frequency].toLowerCase();
+    const periods=periodsByFrequency[model.frequency];
+    const salary=input.earnings.length===1 && input.earnings[0].type==='salary' ? input.earnings[0] : null;
+    let basis='';
+    if (salary && !(model.mode==='gross' && model.payType==='bonus')) {
+      basis=salary.method==='annual'
+        ? dollars(Number(salary.amount))+' annual gross ÷ '+periods+' paychecks = '+dollars(r.gross)+' gross per check'
+        : dollars(r.gross)+' gross per check × '+periods+' paychecks = '+dollars(r.gross*periods)+' annual gross';
+    }
     const notes=[...new Set([r.region?.notice,...(r.notices||[])].filter(Boolean))];
     const ratio=r.gross>0?Math.min(100,Math.max(0,r.net/r.gross*100)):0;
     let delta='';
-    if(!reverse&&r.benefitTotal>0) {
-      const baseline=calculate({...model,benefits:[]});
+    if(r.benefitTotal>0) {
+      const baseline=calculate({...input,benefits:[]});
       const difference=baseline.net-r.net;
       delta=difference>=0?'Down '+dollars(difference)+' with '+(r.benefits.filter(x=>x.amount).length===1?'this deduction':'these deductions'):'';
     }
-    content='<h2>'+title+'</h2><p class="amount">'+amount+'</p><p class="period">'+caption+'</p><p class="delta">'+esc(delta)+'</p><div class="allocation" aria-hidden="true"><i style="width:'+ratio+'%"></i></div>'+
-      '<dl class="ledger">'+(r.earnings.length>1?rows(r.earnings):'')+rows([{label:'Gross pay',amount:r.gross}],false,'subtotal')+rows(r.taxes,true)+
-      (r.benefitTotal?rows(r.benefits.filter(x=>x.amount>0),true):rows([{label:'Benefits',amount:0}]))+(reverse?rows([{label:'Take-home pay',amount:r.net}],false,'subtotal'):'')+'</dl>'+
+    content='<h2>'+title+'</h2><p class="amount">'+amount+'</p><p class="period">'+caption+'</p><p class="delta">'+esc(delta)+'</p>'+(basis?'<p class="basis-note">'+esc(basis)+'</p>':'')+'<div class="allocation" aria-hidden="true"><i style="width:'+ratio+'%"></i></div>'+
+      '<dl class="ledger">'+(r.earnings.length>1?rows(r.earnings):'')+rows([{label:'Gross this paycheck',amount:r.gross}],false,'subtotal')+rows(r.taxes,true)+
+      (r.benefitTotal?rows(r.benefits.filter(x=>x.amount>0),true):rows([{label:'Benefits',amount:0}]))+'</dl>'+
       (notes.length?'<div class="coverage-note">'+notes.map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>':'')+sourceDetails(r);
     const note=document.querySelector('[data-region-note]'); if(note) note.textContent=r.region?.notice||'This estimate includes the verified rules for the selected location.';
     document.querySelectorAll('[data-benefit-amount]').forEach(el=>{const b=model.benefits[Number(el.dataset.benefitAmount)];el.textContent=dollars(b.method==='percent'?r.gross*Number(b.amount)/100:Number(b.amount))+' requested per paycheck';});
-    caption=(reverse?'Gross pay':'Take-home')+(partial?' · Partial':'');
+    caption='Net per paycheck'+(partial?' · Partial':'');
   } catch(e) {
     amount='—';caption='Estimate';
     content='<h2>Paycheck estimate</h2><p class="amount">—</p><div class="coverage-note">'+esc(e.message)+'</div>';
@@ -180,7 +192,7 @@ function edit(path,value) {
   if(path==='federal.legacy'){
     if(value&&model.federal.status==='head'||!value&&model.federal.status==='marriedHigher')model.federal.status='single';
   }
-  if(path==='grossUpType'&&value==='bonus') model.targetMethod='period';
+  if(path==='payType'&&value==='bonus') model.grossBasis='period';
   if(path.endsWith('.type')&&path.startsWith('earnings.')) {
     const row=read(path.slice(0,-5));if(row.type!==value){row.amount=0;row.hours=0;}
   }

@@ -44,7 +44,7 @@ export function puertoRicoFields({ number, select, checkbox }, model) {
     number('sinotExcluded', 'Benefit deductions excluded from SINOT wages ($)'),
     checkbox('checkedBenefits', 'I verified the Puerto Rico benefit exclusions above'),
   );
-  if (model && (model.mode !== 'grossUp' || model.grossUpType !== 'bonus')) return fields;
+  if (model && !(model.mode === 'gross' && model.payType === 'bonus') && !(model.mode === 'grossUp' && model.grossUpType === 'bonus')) return fields;
   fields.push(select('bonusMethod', 'Puerto Rico bonus withholding method', [
       ['unspecified', 'Select for a bonus check'], ['aggregate', 'Combine bonus with regular wages for covered periods'],
       ['previousRate', 'Off-cycle bonus using last regular bracket'],

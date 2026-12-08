@@ -1,6 +1,6 @@
 # Paycheck calculator
 
-Estimate take-home pay from salary, hourly earnings and overtime, or work backward from a desired take-home amount. Federal elections, state and local taxes, and benefits update the itemized estimate as you type. Calculations run in the browser and paycheck entries stay on the device.
+Enter gross salary or a gross bonus for a quick take-home estimate. Choose itemized earnings for hourly pay, overtime and multiple earnings lines. Federal elections, state and local taxes, and benefits update the itemized estimate as you type. Calculations run in the browser and paycheck entries stay on the device.
 
 [Open the calculator](https://paycheck.kairodevlab.com/)
 

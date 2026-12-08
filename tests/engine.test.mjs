@@ -131,3 +131,19 @@ test('Puerto Rico private-employer resident scenario keeps FICA and omits federa
   assert.equal(tax(result, 'Social Security'), 186);
   assert.ok(result.notices.some(text => text.includes('bona fide Puerto Rico resident')));
 });
+
+test('a gross bonus is the starting wage for a net estimate', () => {
+  const result = paycheck({ mode: 'gross', payType: 'bonus', flatBonus: true, earnings: perCheck(1000) });
+  assert.equal(result.gross, 1000);
+  assert.equal(tax(result, 'Federal income tax'), 220);
+  assert.equal(result.net, 703.50);
+});
+
+test('a $230,000 annual salary paid twice a month starts each check at $9,583.33', () => {
+  const state = { workState: 'WA', homeState: 'WA', frequency: 'semimonthly' };
+  const annual = paycheck({ ...state, earnings: [{ type: 'salary', method: 'annual', amount: 230000 }] });
+  const perPaycheck = paycheck({ ...state, earnings: perCheck(9583.33) });
+  assert.equal(annual.gross, 9583.33);
+  assert.equal(annual.net, perPaycheck.net);
+  assert.equal(paycheck({ ...state, earnings: perCheck(230000) }).net, 129116.11);
+});

@@ -1,6 +1,6 @@
 import { calculateJurisdiction } from './jurisdictions.mjs';
 
-const periodsByFrequency = { weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12 };
+export const periodsByFrequency = { weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12 };
 const rates = [.10, .12, .22, .24, .32, .35, .37];
 
 // Publication 15-T, section 1, automated payroll percentage method.
@@ -178,7 +178,7 @@ function forward(input, earnings, rules, periods, frequency) {
   const { lines: benefits, limited } = benefitLines(input.benefits || [], gross);
   const fica = money(gross - total(benefits.filter(line => line.category === 'health')));
   const wages = money(fica - total(benefits.filter(line => line.category === 'retirement')));
-  const bonus = input.mode === 'grossUp' && input.grossUpType === 'bonus';
+  const bonus = (input.mode === 'gross' && input.payType === 'bonus') || (input.mode === 'grossUp' && input.grossUpType === 'bonus');
   const flat = bonus && input.flatBonus !== false;
   const federal = input.federal || {};
   const ytd = input.ytd || {};
