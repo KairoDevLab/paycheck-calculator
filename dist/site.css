@@ -267,3 +267,16 @@ summary { cursor: pointer; }
   body[data-work-state] .topbar { flex-wrap: wrap; }
   body[data-work-state] .brand { flex-basis: 100%; }
 }
+
+.compare-action, .pay-comparison { margin-top: 1rem; }
+.pay-comparison { border-block: 1px solid var(--line); padding-block: 1rem; }
+.pay-comparison h3 { font-size: 1rem; }
+.comparison-change { margin-top: .3rem; font-weight: 600; }
+.pay-comparison table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-block: .75rem; font-variant-numeric: tabular-nums; }
+.pay-comparison td, .pay-comparison th { padding: .45rem .15rem; text-align: right; vertical-align: top; overflow-wrap: anywhere; }
+.pay-comparison th[scope="row"] { text-align: left; font-weight: 400; }
+.pay-comparison tbody tr { border-top: 1px solid var(--line); }
+.pay-comparison small { display: block; color: var(--muted); font-size: .76rem; font-weight: 400; }
+.comparison-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem; margin-top: .75rem; }
+.mobile-total small { display: block; }
+@media print { [data-compare], .comparison-actions { display: none; } }

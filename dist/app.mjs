@@ -1,3 +1,4 @@
+import { paycheckSnapshot, changePerCheck } from './comparison.mjs';
 import { bindFormChanges } from './form-change.mjs';
 import { installPayCalendar, payDateField } from './pay-date.mjs';
 import { recordEstimate } from './analytics.mjs';
@@ -149,9 +150,36 @@ function sourceDetails(r) {
   const list=[{label:'IRS federal withholding tables',url:url('p15t')},{label:'IRS employer tax guide',url:url('p15')},{label:'IRS benefit rules',url:url('p15b')},...(r.region?.sources||[])];
   return '<details class="sources"><summary>Assumptions and tax sources</summary><p>Pay date '+esc(model.payDate)+'. Prior wages default to zero. Estimates use the elections entered and employee deductions only.</p><ul>'+list.map(s=>'<li><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.label)+'</a></li>').join('')+'</ul></details>';
 }
+let pinnedPaycheck = null;
+let currentPaycheck = null;
+
+function comparisonPanel() {
+  if (!pinnedPaycheck) {
+    return currentPaycheck ? '<button class="line-button compare-action" type="button" data-compare>Compare paychecks</button>' : '';
+  }
+  const context = check => [frequencies[check.frequency], check.date,
+    check.home === check.work ? check.work : 'Work '+check.work+' / home '+check.home,
+    check.partial ? 'Partial estimate' : ''].filter(Boolean).map(esc).join(' · ');
+  const clear = '<button class="line-button" type="button" data-compare>End comparison</button>';
+  const change = currentPaycheck && changePerCheck(pinnedPaycheck, currentPaycheck);
+  let headline = 'Correct the current inputs to continue comparing.';
+  if (currentPaycheck && change === null) headline = 'These checks cover different pay periods.';
+  else if (currentPaycheck && change === 0) headline = 'Same estimated take-home per check.';
+  else if (currentPaycheck) headline = dollars(Math.abs(change))+(change > 0 ? ' more' : ' less')+' take-home per check.';
+  const rows = [['Gross pay','gross'],['Taxes','taxes'],['Benefits','benefits'],['Take-home','net']];
+  return `<section class="pay-comparison" aria-labelledby="comparison-title">
+    <h3 id="comparison-title">Paycheck comparison</h3><p class="comparison-change">${headline}</p>
+    <table><caption class="sr-only">Amounts for one paycheck</caption><thead><tr><td></td>
+    <th scope="col">Pinned <small>${context(pinnedPaycheck)}</small></th>
+    <th scope="col">Current <small>${currentPaycheck ? context(currentPaycheck) : 'Check inputs'}</small></th></tr></thead>
+    <tbody>${rows.map(([label,key]) => '<tr><th scope="row">'+label+'</th><td>'+dollars(pinnedPaycheck[key])+'</td><td>'+(currentPaycheck ? dollars(currentPaycheck[key]) : '—')+'</td></tr>').join('')}</tbody></table>
+    <p class="note">Edit pay, withholding or benefits to update the current column. The pinned check stays here until you end the comparison or leave this page.</p><div class="comparison-actions"><a href="#editor">Edit current paycheck</a>${clear}</div></section>`;
+}
+
 let lastAnnouncement='';
 function result(edited = false) {
   let amount='',caption='',content='';
+  currentPaycheck = null;
   const previousSources=$('result').querySelector('.sources')?.open;
   const invalid=$('editor').querySelector('input:invalid');
   try {
@@ -179,7 +207,8 @@ function result(edited = false) {
       const difference=baseline.net-r.net;
       delta=difference>=0?'Down '+dollars(difference)+' with '+(r.benefits.filter(x=>x.amount).length===1?'this deduction':'these deductions'):'';
     }
-    content='<h2>'+title+'</h2><p class="amount">'+amount+'</p><p class="period">'+caption+'</p><p class="delta">'+esc(delta)+'</p>'+(basis?'<p class="basis-note">'+esc(basis)+'</p>':'')+'<div class="allocation" aria-hidden="true"><i style="width:'+ratio+'%"></i></div>'+
+    currentPaycheck = paycheckSnapshot(r, input);
+    content='<h2>'+title+'</h2><p class="amount">'+amount+'</p><p class="period">'+caption+'</p><p class="delta">'+esc(delta)+'</p>'+(basis?'<p class="basis-note">'+esc(basis)+'</p>':'')+comparisonPanel()+'<div class="allocation" aria-hidden="true"><i style="width:'+ratio+'%"></i></div>'+
       '<dl class="ledger">'+(r.earnings.length>1?rows(r.earnings):'')+rows([{label:'Gross this paycheck',amount:r.gross}],false,'subtotal')+rows(r.taxes,true)+
       (r.benefitTotal?rows(r.benefits.filter(x=>x.amount>0),true):rows([{label:'Benefits',amount:0}]))+'</dl>'+
       (notes.length?'<div class="coverage-note">'+notes.map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>':'')+sourceDetails(r);
@@ -188,15 +217,20 @@ function result(edited = false) {
     if (edited) recordEstimate();
     caption='Net per paycheck'+(partial?' · Partial':'');
   } catch(e) {
+    currentPaycheck = null;
     amount='—';caption='Estimate';
-    content='<h2>Paycheck estimate</h2><p class="amount">—</p><div class="coverage-note">'+esc(e.message)+'</div>';
+    content='<h2>Paycheck estimate</h2><p class="amount">—</p><div class="coverage-note">'+esc(e.message)+'</div>'+comparisonPanel();
     const note=document.querySelector('[data-region-note]');if(note)note.textContent=e.message;
   }
   $('result').innerHTML='<div class="result-inner">'+content+'</div>';
   const sources=$('result').querySelector('.sources');if(sources&&previousSources)sources.open=true;
   const sticky=$('mobile-total');sticky.hidden=false;
-  sticky.innerHTML='<span>'+esc(caption)+'</span><strong>'+amount+'</strong><span aria-hidden="true">↑</span>';
-  sticky.setAttribute('aria-label','View paycheck breakdown, '+caption+' '+amount);
+  const mobileChange = pinnedPaycheck && currentPaycheck ? changePerCheck(pinnedPaycheck,currentPaycheck) : null;
+  let changeLabel = '';
+  if (mobileChange !== null) changeLabel = mobileChange === 0 ? 'Same as pinned' : dollars(Math.abs(mobileChange))+(mobileChange > 0 ? ' above pinned' : ' below pinned');
+  if (changeLabel && pinnedPaycheck.partial && !currentPaycheck.partial) changeLabel += ' · Pinned estimate partial';
+  sticky.innerHTML='<span>'+esc(caption)+(changeLabel ? ' <small>'+esc(changeLabel)+'</small>' : '')+'</span><strong>'+amount+'</strong><span aria-hidden="true">↑</span>';
+  sticky.setAttribute('aria-label','View paycheck breakdown, '+caption+' '+amount+' '+changeLabel);
   const summary=summaries();document.querySelectorAll('[data-summary]').forEach(el=>el.textContent=summary[el.dataset.summary]);
   clearTimeout(updatedTimer);
   updatedTimer=setTimeout(()=>{const text=caption+' '+amount;if(text!==lastAnnouncement){$('announcement').textContent=text;lastAnnouncement=text;}},500);
@@ -236,6 +270,12 @@ bindFormChanges($('editor'), (path, value, el) => {
 document.querySelector('main').addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
   const {openSection,mode,set,value,action:act}=button.dataset;
+  if(button.hasAttribute('data-compare')){
+    pinnedPaycheck = pinnedPaycheck ? null : currentPaycheck;
+    result();
+    ($('result').querySelector('[data-compare]') || $('result')).focus({preventScroll:true});
+    return;
+  }
   if(button.hasAttribute('data-state-inputs')){
     active='location';
     repaint();
