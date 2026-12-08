@@ -13,7 +13,7 @@ const link = (url, label) => `<a href="${escape(url)}">${escape(label)}</a>`;
 const read = file => readFile(new URL('../'+file, import.meta.url), 'utf8');
 const output = new URL('../dist/', import.meta.url);
 const calculator = await read('templates/calculator.html');
-const directory = await read('templates/states.html');
+const guidePage = await read('templates/guide.html');
 const homeGuide = await read('content/home.html');
 const washingtonGuide = await read('content/washington.html');
 
@@ -24,20 +24,47 @@ function render(template, parts) {
   });
 }
 
-const paths = new Set(['/biweekly-vs-semimonthly-pay/']);
-async function page(path, html) {
+function pageMetadata(path, title, description) {
+  const url = origin + path;
+  const image = origin + '/assets/paycheck-preview.jpg';
+  const alt = 'Kairo Dev Lab Paycheck Calculator. A graphite calculator rests on two pay slips.';
+  return [
+    `<title>${escape(title)}</title>`,
+    `<meta name="description" content="${escape(description)}">`,
+    `<link rel="canonical" href="${url}">`,
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="Kairo Dev Lab">',
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:title" content="${escape(title)}">`,
+    `<meta property="og:description" content="${escape(description)}">`,
+    `<meta property="og:image" content="${image}">`,
+    '<meta property="og:image:type" content="image/jpeg">',
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="600">',
+    `<meta property="og:image:alt" content="${alt}">`,
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:site" content="@KairoDevLab">',
+    `<meta name="twitter:title" content="${escape(title)}">`,
+    `<meta name="twitter:description" content="${escape(description)}">`,
+    `<meta name="twitter:image" content="${image}">`,
+    `<meta name="twitter:image:alt" content="${alt}">`,
+  ].join('\n  ');
+}
+
+const paths = new Set();
+async function page(path, template, {title, description, ...parts}) {
   if (paths.has(path)) throw Error('Duplicate route: '+path);
   paths.add(path);
   const dir = new URL('.'+path, output);
   await mkdir(dir, {recursive:true});
-  await writeFile(new URL('index.html', dir), html);
+  await writeFile(new URL('index.html', dir), render(template, {...parts, metadata:pageMetadata(path,title,description)}));
 }
 
-await page('/', render(calculator, {
-  heading:'Paycheck calculator', title:'Paycheck Calculator for Salary &amp; Hourly Take-Home Pay | Kairo Dev Lab',
+await page('/', calculator, {
+  heading:'Paycheck calculator', title:'Paycheck Calculator for Salary & Hourly Take-Home Pay | Kairo Dev Lab',
   description:'Estimate net pay per paycheck from annual salary, hourly wages, overtime or a bonus. Adjust W-4 withholding, state taxes and benefit deductions.',
-  canonical:origin+'/', attributes:'', guide:homeGuide, stateIntro:'',
-}));
+  attributes:'', guide:homeGuide, stateIntro:'',
+});
 
 const directoryGroups = {automatic:[], manual:[]};
 for (const {code,name} of states) {
@@ -77,21 +104,29 @@ for (const {code,name} of states) {
   const description = manual
     ? `Estimate a ${name} salary or hourly paycheck with federal taxes and benefits. Enter state and local deductions from your pay stub and compare a worked example.`
     : `Calculate take-home pay for a ${name} salary or hourly paycheck. See employee deductions and a worked biweekly example with official withholding sources.`;
-  await page(path, render(calculator, {
-    heading, title:escape(name+' Paycheck Calculator for Salary & Hourly Pay | Kairo Dev Lab'), description, canonical:origin+path,
+  await page(path, calculator, {
+    heading, title:name+' Paycheck Calculator for Salary & Hourly Pay | Kairo Dev Lab', description,
     attributes:` data-work-state="${code}" data-example-gross="${gross}" data-example-date="${exampleDate}"`,
     stateIntro:`<nav class="state-nav" aria-label="Calculator navigation">${link('/','Paycheck calculator')} <span aria-hidden="true">/</span> ${link('/states/','All states')}</nav>
     <p class="state-note glass">${escape(note)}${manual ? ' <button class="line-button" type="button" data-state-inputs>Enter pay-stub deductions</button>' : ''}</p>`,
     guide:code === 'WA' ? washingtonGuide+guide : guide,
-  }));
+  });
 }
 
 const group = (title,description,items) => `<section><h2>${title}</h2><p>${description}</p><ul class="state-list">${items.join('\n')}</ul></section>`;
-await page('/states/', render(directory, {directory:`<article class="pay-guide glass">
+await page('/states/', guidePage, {
+  title:'Paycheck Calculators by State | Kairo Dev Lab',
+  description:'Choose from all 50 state paycheck calculators. See which states calculate withholding automatically and where to enter deductions from your pay stub.',
+  guide:`<article class="pay-guide glass">
   <h1>Paycheck calculators by state</h1>
   <p>Choose the state where you work to estimate one salary or hourly paycheck. Each calculator starts with the same home and work state. You can change your residence in State and local taxes.</p>
   ${group('States with automatic rules','For 2026 paychecks. Some localities, insurance elections and cross-state situations need additional information.',directoryGroups.automatic)}
   ${group('States with pay-stub inputs','Federal taxes and benefits are calculated for you. Enter state withholding, local taxes and employee insurance from one pay stub.',directoryGroups.manual)}
-</article>`}));
+</article>`});
+await page('/biweekly-vs-semimonthly-pay/', guidePage, {
+  title:'Biweekly vs. semimonthly pay | Kairo Dev Lab',
+  description:'Compare 24 and 26 paychecks a year. See gross pay and estimated take-home side by side for a $78,000 salary, then try each schedule in the calculator.',
+  guide:(await read('content/biweekly-vs-semimonthly.html')).trimEnd(),
+});
 await writeFile(new URL('sitemap.xml',output), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
   [...paths].sort().map(path => '  <url><loc>'+origin+path+'</loc></url>').join('\n')+'\n</urlset>\n');

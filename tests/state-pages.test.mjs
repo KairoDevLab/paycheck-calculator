@@ -7,6 +7,23 @@ import { jurisdictions } from '../dist/jurisdictions.mjs';
 const origin = 'https://paycheck.kairodevlab.com';
 const read = path => readFile(new URL('../dist'+path,import.meta.url),'utf8');
 
+test('every shareable URL serves a large image card with its own title and description in static HTML', async () => {
+  const sitemap = await read('/sitemap.xml');
+  const image = origin + '/assets/paycheck-preview.jpg';
+  const bytes = await readFile(new URL('../dist/assets/paycheck-preview.jpg',import.meta.url));
+  assert.equal(bytes.readUInt16BE(0),0xffd8);
+  for (const [,url] of sitemap.matchAll(/<loc>(.*?)<\/loc>/g)) {
+    const head = (await read(new URL(url).pathname+'index.html')).split('</head>')[0];
+    const title = head.match(/<title>(.*?)<\/title>/)[1];
+    const description = head.match(/<meta name="description" content="([^"]+)">/)[1];
+    for (const [key,value] of Object.entries({'og:title':title, 'og:description':description, 'og:url':url, 'og:image':image,
+      'twitter:title':title, 'twitter:description':description, 'twitter:image':image, 'twitter:card':'summary_large_image'})) {
+      const attr = key.startsWith('og:') ? 'property' : 'name';
+      assert.ok(head.includes(`<meta ${attr}="${key}" content="${value}">`),url+' '+key);
+    }
+  }
+});
+
 test('every state has a working calculator entry point, a reproducible example and a discoverable canonical URL', async () => {
   const states = jurisdictions.filter(({code}) => !['DC','PR'].includes(code));
   const directory = await read('/states/index.html');
