@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#302619">
+  <meta name="description" content="Estimate a paycheck, explore withholding and benefits, or find the gross pay needed for a target take-home amount.">
+  <link rel="canonical" href="https://paycheck.kairodevlab.com/">
+  <title>Paycheck Calculator · Kairo Dev Lab</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/calculator.svg">
+  <link rel="stylesheet" href="./site.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main class="workspace">
+    <header class="topbar glass">
+      <div class="brand"><span class="brand-icon"><img src="./assets/calculator.svg" width="26" height="26" alt=""></span><h1>Paycheck calculator</h1></div>
+      <div class="mode-switch segmented" role="group" aria-label="Calculation mode">
+        <button type="button" data-mode="net" aria-pressed="true">Take-home pay</button>
+        <button type="button" data-mode="grossUp" aria-pressed="false">Gross-up</button>
+      </div>
+    </header>
+    <div class="layout">
+      <div class="editor glass" id="editor" aria-label="Paycheck inputs"></div>
+      <aside class="summary glass" id="result" aria-label="Paycheck estimate" tabindex="-1"></aside>
+    </div>
+    <button class="mobile-total" type="button" aria-controls="result" id="mobile-total" hidden></button>
+    <div class="sr-only" role="status" aria-live="polite" id="announcement"></div>
+    <noscript>Enable JavaScript to calculate your paycheck in your browser.</noscript>
+  </main>
+</body>
+</html>
