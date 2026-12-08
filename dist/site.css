@@ -99,7 +99,26 @@ input[type="checkbox"], input[type="radio"] { width: 17px; height: 17px; flex-sh
 input::placeholder { color: #c5bba9; opacity: 1; }
 input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-input[type="date"] { color-scheme: dark; }
+.date-control { position: relative; }
+.date-control input { padding-right: 43px; }
+.calendar-trigger { position: absolute; inset: 0 0 0 auto; width: 42px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 8px; color: var(--muted); }
+.pay-calendar { position: fixed; inset: auto; margin: 0; padding: 11px; width: min(318px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); background-color: rgba(65, 48, 31, .65); box-shadow: 0 14px 45px #180e09a8, inset 0 1px 0 var(--line); }
+.pay-calendar::backdrop { background: rgba(26, 17, 9, .18); }
+.pay-calendar button { border: 1px solid transparent; border-radius: 9px; padding: 3px; min-height: 37px; color: var(--ink); background: transparent; }
+.calendar-head { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; padding-bottom: 6px; }
+.calendar-head button { font-weight: 600; }
+.calendar-head button:first-child, .calendar-head button:last-child { font-size: 1.4rem; }
+.calendar-week, .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; gap: 2px; }
+.calendar-week { color: var(--muted); font-size: .76rem; padding-block: 4px; }
+.calendar-grid.month-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.calendar-grid button[aria-current="date"] { border-color: var(--muted); }
+.pay-calendar button:hover:enabled { background: var(--field); }
+.calendar-grid button[aria-pressed="true"], .calendar-grid button[aria-pressed="true"]:hover { color: var(--dark); background: #e9d4b5; font-weight: 600; }
+.calendar-foot { display: flex; gap: 3px; border-top: 1px solid var(--line); margin-top: 7px; padding-top: 6px; }
+.calendar-foot button { padding-inline: 10px; font-size: .85rem; }
+.calendar-foot button:last-child { margin-left: auto; }
+@media (pointer: coarse) { .pay-calendar button { min-height: 41px; } }
+@media (forced-colors: active) { .calendar-grid button[aria-pressed="true"] { outline: 2px solid Highlight; } }
 .check { display: flex; align-items: flex-start; gap: 9px; font-size: .925rem; line-height: 1.45; }
 .check input { margin: 2px 0 0; }
 .note, .coverage-note, .sources { color: var(--muted); font-size: .83rem; line-height: 1.5; }

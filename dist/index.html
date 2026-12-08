@@ -44,5 +44,15 @@
     </section>
     <footer class="site-footer"><span>Kairo Dev Lab</span> <button class="line-button" type="button" id="analytics-settings" hidden>Analytics settings</button></footer>
   </main>
+  <dialog class="glass pay-calendar" id="pay-calendar" aria-label="Choose pay date">
+    <div class="calendar-head">
+      <button type="button" data-calendar="previous" aria-label="Previous month">‹</button>
+      <button type="button" data-calendar="months" aria-live="polite"></button>
+      <button type="button" data-calendar="next" aria-label="Next month">›</button>
+    </div>
+    <div class="calendar-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+    <div class="calendar-grid" role="group" aria-label="Choose a date or month"></div>
+    <div class="calendar-foot"><button type="button" data-calendar="clear">Clear</button><button type="button" data-calendar="today">Today</button><button type="button" data-calendar="close">Close</button></div>
+  </dialog>
 </body>
 </html>

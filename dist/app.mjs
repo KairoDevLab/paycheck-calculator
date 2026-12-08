@@ -1,3 +1,4 @@
+import { installPayCalendar, payDateField } from './pay-date.mjs';
 import { recordEstimate } from './analytics.mjs';
 import { calculate, periodsByFrequency } from './engine.mjs';
 import { jurisdictions, fieldsForState } from './jurisdictions.mjs';
@@ -40,9 +41,8 @@ function assign(path,value) {
   parts.reduce((value,key)=>value[key],model)[last]=value;
 }
 function field(label,path,{type='number',min=0,max,step='0.01',fallback='',suffix=''}={}) {
-  const date=type==='date';
-  const bounds=date?'min="2025-01-01" max="2026-12-31"':'min="'+min+'" step="'+step+'"'+(max===undefined?'':' max="'+max+'"');
-  return '<label class="field"><span>'+esc(label)+'</span><input type="'+type+'" '+bounds+' data-path="'+path+'" value="'+esc(read(path)??fallback)+'"'+(date?'':' inputmode="decimal"')+'>'+suffix+'</label>';
+  const bounds='min="'+min+'" step="'+step+'"'+(max===undefined?'':' max="'+max+'"');
+  return '<label class="field"><span>'+esc(label)+'</span><input type="'+type+'" '+bounds+' data-path="'+path+'" value="'+esc(read(path)??fallback)+'" inputmode="decimal">'+suffix+'</label>';
 }
 function select(label,path,choices,fallback) {
   const value=read(path)??fallback;
@@ -87,7 +87,7 @@ function payForm() {
     fields(model.payType==='salary'?select('Amount entered for','grossBasis',salaryBases):'',field(model.payType==='bonus'?'Gross bonus ($)':model.grossBasis==='annual'?'Annual gross salary ($)':'Gross pay for one paycheck ($)','grossAmount'))+
     (model.payType==='bonus'?check('Use supplemental flat withholding','flatBonus'):''):
     model.earnings.map(earningsRow).join('')+'<div class="row-actions">'+action('+ Add earnings','add-earning')+action('+ Add overtime','add-overtime')+'</div>';
-  return base+fields(select('Pay frequency','frequency',frequencies),field('Pay date','payDate',{type:'date'}))+select('Work state or territory','workState',stateNames)+
+  return base+fields(select('Pay frequency','frequency',frequencies),payDateField(model.payDate))+select('Work state or territory','workState',stateNames)+
     advanced('Prior taxable wages this year','<p class="note">Enter wages already paid by this employer before this paycheck. These amounts determine wage caps.</p>',fields(field('Social Security wages ($)','ytd.ss'),field('Medicare wages ($)','ytd.medicare'),field('State taxable wages ($)','ytd.state'),field('Supplemental wages ($)','ytd.supplemental')));
 }
 function federalForm() {
@@ -146,7 +146,8 @@ function result(edited = false) {
   const previousSources=$('result').querySelector('.sources')?.open;
   const invalid=$('editor').querySelector('input:invalid');
   try {
-    if(invalid) throw new Error('Check '+invalid.closest('label').querySelector('span').textContent+' in the open section.');
+    if(invalid?.id==='pay-date-entry') throw new Error('Enter a pay date in 2025 or 2026 as MM/DD/YYYY.');
+    if(invalid) throw new Error('Check '+(invalid.labels?.[0]?.textContent.trim() || 'the input')+' in the open section.');
     const input=model.mode==='gross'?{...model,earnings:[{type:'salary',method:model.grossBasis,amount:model.grossAmount}]}:model;
     const r=calculate(input);
     const partial=r.region?.coverage!=='complete'||r.partial;
@@ -206,7 +207,6 @@ function edit(path,value) {
   if(path.endsWith('.type')&&path.startsWith('earnings.')) {
     const row=read(path.slice(0,-5));if(row.type!==value){row.amount=0;row.hours=0;}
   }
-  if(path==='payDate'&&String(value).slice(0,4)!==model.payDate.slice(0,4))model.state={};
   assign(path,value);
 }
 $('editor').addEventListener('input',e=>{
@@ -237,6 +237,15 @@ document.querySelector('main').addEventListener('click',e=>{
   else if(act==='add-benefit'){model.benefits.push(newRetirement());focus='[data-path="benefits.'+(model.benefits.length-1)+'.type"]';}
   else if(act.startsWith('remove-benefit-')){model.benefits.splice(Number(act.split('-').pop()),1);focus='[data-action="add-benefit"]';}
   repaint();if(focus)document.querySelector(focus)?.focus({preventScroll:true});
+});
+let electionYear = model.payDate.slice(0,4);
+installPayCalendar($('editor'), value => {
+  if (value && value.slice(0,4) !== electionYear) {
+    model.state = {};
+    electionYear = value.slice(0,4);
+  }
+  model.payDate = value;
+  result(Boolean(value));
 });
 $('mobile-total').addEventListener('click',()=>{$('result').scrollIntoView({block:'start'});$('result').focus({preventScroll:true});});
 repaint();
