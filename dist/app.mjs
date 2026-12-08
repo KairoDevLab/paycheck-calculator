@@ -1,3 +1,4 @@
+import { bindFormChanges } from './form-change.mjs';
 import { installPayCalendar, payDateField } from './pay-date.mjs';
 import { recordEstimate } from './analytics.mjs';
 import { calculate, periodsByFrequency } from './engine.mjs';
@@ -226,13 +227,11 @@ $('editor').addEventListener('input',e=>{
   const el=e.target;
   if(el.matches('input[type=number][data-path]')){edit(el.dataset.path,el.value===''?0:el.valueAsNumber);result(true);}
 });
-$('editor').addEventListener('change',e=>{
-  const el=e.target;if(!el.dataset.path||el.type==='number')return;
-  edit(el.dataset.path,el.type==='checkbox'?el.checked:el.value);
+bindFormChanges($('editor'), (path, value, el) => {
+  edit(path, value);
   const openDetails=el.closest('details')?.querySelector('summary')?.textContent;
   repaint(true);
   if(openDetails)for(const d of $('editor').querySelectorAll('details'))if(d.querySelector('summary').textContent===openDetails)d.open=true;
-  $('editor').querySelector('[data-path="'+el.dataset.path+'"]')?.focus({preventScroll:true});
 });
 document.querySelector('main').addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
