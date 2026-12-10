@@ -68,6 +68,9 @@ await page('/', calculator, {
   attributes:'', guide:homeGuide, stateIntro:'<nav class="state-nav" aria-label="State calculators">'+link('/states/','Find your state paycheck calculator')+'</nav>',
 });
 
+const withholdingArticles = {
+  IN: 'indiana', KY: 'kentucky', MI: 'michigan', NC: 'north-carolina',
+};
 const directoryGroups = {automatic:[], manual:[]};
 for (const {code,name} of states) {
   const weekly = weeklyWages[name];
@@ -99,7 +102,7 @@ for (const {code,name} of states) {
       <table><caption>${name} paycheck for June 26, 2026</caption><thead><tr><th scope="col">Pay-stub line</th><th scope="col">Amount</th></tr></thead><tbody>${table}</tbody></table>
       <p>${manual ? 'The example excludes state withholding, local taxes and state insurance. Enter the amounts for one check to include them. ' : escape(result.region.notice)+' '}Assumes you live and work in ${name}, file a current W-4 as single, use the default state elections and have no benefits, extra withholding or prior taxable wages.</p>
       <p class="guide-actions">${link('?example=state-wage#editor','Load this example in the calculator')}</p>
-${code === 'NC' ? await read('content/north-carolina-withholding.html') : ''}      <h3>${name} withholding sources</h3>
+${withholdingArticles[code] ? await read('content/'+withholdingArticles[code]+'-withholding.html') : ''}      <h3>${name} withholding sources</h3>
       <ul>${stateSources.map(item => '<li>'+item+'</li>').join('')}<li>${link('https://www.irs.gov/forms-pubs/about-publication-15-t','IRS federal withholding methods')}</li></ul>
       <nav class="guide-links" aria-label="Related calculators and guides">${link('/states/','All state paycheck calculators')} ${link('/biweekly-vs-semimonthly-pay/','Biweekly vs. semimonthly pay')}</nav>
     </article>`;
@@ -115,7 +118,7 @@ ${code === 'NC' ? await read('content/north-carolina-withholding.html') : ''}   
     ]},
     attributes:` data-work-state="${code}" data-example-gross="${gross}" data-example-date="${exampleDate}"`,
     stateIntro:`<nav class="state-nav" aria-label="Calculator navigation">${link('/','Paycheck calculator')} <span aria-hidden="true">/</span> ${link('/states/','All states')} <span aria-hidden="true">/</span> <span aria-current="page">${escape(name)}</span></nav>
-    <p class="state-note glass">${escape(note)}${manual ? ' <button class="line-button" type="button" data-state-inputs>Enter pay-stub deductions</button>' : ''}</p>`,
+    <p class="state-note glass"${!manual && result.region.notice ? ' data-live-coverage' : ''}>${escape(note)}${manual ? ' <button class="line-button" type="button" data-state-inputs>Enter pay-stub deductions</button>' : ''}</p>`,
     guide:code === 'WA' ? washingtonGuide+guide : guide,
   });
 }

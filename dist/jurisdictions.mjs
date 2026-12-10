@@ -1,3 +1,4 @@
+import { countyRates } from './indiana-counties.mjs';
 import { withholdingGuides } from './state-withholding-links.mjs';
 import { calculatePuertoRico, puertoRicoFields } from './puerto-rico.mjs';
 
@@ -68,6 +69,51 @@ const manual = [
   number('manualInsurance', 'State insurance contributions from your pay stub ($)'),
 ];
 
+const residentGuides = {
+  IN: [source('Indiana DOR · Departmental Notice #1', 'https://www.in.gov/dor/files/reference/dn01.pdf')],
+  KY: [source('Kentucky DOR · 2026 withholding formula', 'https://revenue.ky.gov/Forms/2026%20Withholding%20Formula.pdf'),
+    source('Kentucky Secretary of State · Local occupational tax districts', 'https://web.sos.ky.gov/occupationaltax/')],
+  MI: [source('Michigan Treasury · 2026 withholding guide', 'https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/SUW/TY2026/446_Withholding-Guide_2026.pdf'),
+    source('Michigan · City tax information', 'https://www.michigan.gov/mdcs/agency-serv/selfservice/links/city-tax-withholding-w4-forms')],
+};
+
+function payStubMethod(state) {
+  return state.withholdingMethod ?? (manual.some(field => Number(state[field.key]) > 0) ? 'manual' : 'automatic');
+}
+
+function residentFields(code, model) {
+  const state = model?.state ?? {};
+  const bonus = (model?.mode === 'gross' && model.payType === 'bonus') || (model?.mode === 'grossUp' && model.grossUpType === 'bonus');
+  if (model?.federal?.nonresident || (bonus && code === 'KY')) return manual;
+  const method = select('withholdingMethod', 'State withholding method', [
+    ['automatic', 'Calculate from payroll elections'], ['manual', 'Enter deductions from a pay stub'],
+  ], payStubMethod(state));
+  if (payStubMethod(state) === 'manual') return [method, ...manual];
+  if (code === 'IN') {
+    const fields = [method];
+    if (!bonus) fields.push(number('personal', 'WH-4 line 5 personal exemptions', '1'),
+      number('dependents', 'WH-4 line 6 dependent exemptions', '1'), number('firstTime', 'WH-4 line 7 first-time dependent exemptions', '1'),
+      number('adopted', 'WH-4 line 8 adopted-child exemptions', '1'));
+    fields.push(extra, select('county', 'Indiana county on January 1', [
+      ['unknown', 'Choose your January 1 county'], ...Object.keys(countyRates).map(name => [name, name]),
+      ['none', 'Neither lived nor principally worked in Indiana on January 1'],
+    ]));
+    if (state.county === 'Boone' && model?.payDate >= '2026-10-01') fields.push(select('boonePeriod', 'When did this pay period begin?', [
+      ['unknown', 'Choose period start'], ['before', 'Before October 1'], ['after', 'October 1 or later'],
+    ]));
+    fields.push(number('countyExtra', 'Additional county withholding per check ($)'));
+    return fields;
+  }
+  const fields = [method];
+  if (code === 'MI' && !bonus) fields.push(number('allowances', 'MI-W4 personal exemptions', '1'));
+  fields.push(extra, checkbox('exempt', 'Exempt from state income tax withholding'),
+    select('localChoice', code === 'KY' ? 'Local occupational taxes' : 'City income taxes', [
+      ['unknown', 'Check which local taxes apply'], ['none', 'No local tax withheld'], ['entered', 'Enter total local withholding'],
+    ]));
+  if (state.localChoice === 'entered') fields.push(number('localAmount', 'Total local withholding per paycheck ($)'));
+  return fields;
+}
+
 function ncMethod(state) {
   return state.ncMethod ?? (manual.some(field => Number(state[field.key]) > 0) ? 'manual' : 'automatic');
 }
@@ -81,6 +127,7 @@ export function fieldsForState(code, year = 2026, homeState = code, model) {
     checkbox('withholdResident', 'Employer withholds my resident state tax', true),
     ...fieldsForState(homeState, year),
   ];
+  if (year === 2026 && Object.hasOwn(residentGuides, code)) return residentFields(code, model);
   if (code === 'PR') return puertoRicoFields({ number, select, checkbox }, model);
   if (code === 'CA') return [
     select('filing', 'California DE 4 filing status', [['single', 'Single, dual income or multiple employers'], ['married', 'Married, one income'], ['head', 'Head of household']]),
@@ -336,6 +383,48 @@ function incomeTaxOnly(label, tax, sources) {
   return { lines: [line(label, tax)], coverage: 'complete', notice: '', sources };
 }
 
+function calculateIndiana(input, wages, periods, state) {
+  const sources = residentGuides.IN;
+  const deduction = (key, annual) => money(count(state[key], 'WH-4 exemptions') * annual / periods);
+  const deductions = input.bonus ? 0 : deduction('personal', 1000) + deduction('dependents', 1500)
+    + deduction('firstTime', 1500) + deduction('adopted', 3000);
+  const taxable = Math.max(0, wages - deductions);
+  const lines = [line('Indiana income tax', taxable * .0295 + amount(state.additional, 'extra state withholding'))];
+  let rate = Object.hasOwn(countyRates, state.county) ? countyRates[state.county] : undefined;
+  if (state.county === 'Boone') {
+    if (input.payDate < '2026-10-01' || state.boonePeriod === 'before') rate = .017;
+    else if (state.boonePeriod !== 'after') rate = undefined;
+  }
+  if (state.county === 'none') rate = 0;
+  if (rate === undefined) return { lines, sources, coverage: 'partial', notice: state.county === 'Boone'
+    ? 'Choose when the pay period began to include Boone County withholding.'
+    : 'Choose your January 1 county of residence to include county withholding. If you lived out of state then, use your principal Indiana work county on that date.' };
+  lines.push(line('Indiana county income tax', taxable * rate + amount(state.countyExtra, 'extra county withholding')));
+  return { lines, sources, coverage: 'complete', notice: '' };
+}
+
+function calculateResident2026(code, input, wages, periods, state) {
+  const sources = residentGuides[code];
+  if (payStubMethod(state) === 'manual' || input.nonresident || (input.bonus && code === 'KY')) {
+    return { ...manualWithholding(state, 'Use state, local and insurance deductions from one paycheck for this election.'), sources };
+  }
+  if (code === 'IN') return calculateIndiana(input, wages, periods, state);
+  const michigan = code === 'MI';
+  let deduction = 3360;
+  if (michigan) deduction = input.bonus ? 0 : count(state.allowances, 'MI-W4 exemptions') * 5900;
+  const tax = Math.max(0, wages - deduction / periods) * (michigan ? .0425 : .035);
+  const lines = [line(michigan ? 'Michigan income tax' : 'Kentucky income tax',
+    state.exempt ? 0 : tax + amount(state.additional, 'extra state withholding'))];
+  if (state.localChoice === 'entered' && Number(state.localAmount) > 0) {
+    lines.push(line(michigan ? 'City income tax (entered)' : 'Local occupational taxes (entered)', amount(state.localAmount, 'local withholding')));
+  } else if (state.localChoice !== 'none') {
+    return { lines, sources, coverage: 'partial', notice: michigan
+      ? 'City withholding is pending. Enter the total for your home and work cities or confirm no city tax is withheld.'
+      : 'Local occupational taxes are pending. Enter the total for your taxing districts or confirm no local tax is withheld.' };
+  }
+  return { lines, sources, coverage: 'complete', notice: '' };
+}
+
 function calculateNC(state, wages, periods, bonus, nonresident) {
   if (bonus || nonresident || ncMethod(state) === 'manual') {
     const result = manualWithholding(state, 'Enter state deductions from one check. Automatic North Carolina estimates cover regular wages under NC-4 and NC-4 EZ.');
@@ -466,6 +555,7 @@ export function calculateJurisdiction(input) {
   if (code === 'CA') return calculateCA({ year, state, periods, incomeTaxWages, ficaWages, healthHsa, supplemental, bonus });
   if (code === 'PR') return calculatePuertoRico({ ...input, state, year, periods, gross, bonus: Boolean(input.bonus) });
   if (code === 'NY' && year === 2026) return calculateNY({ state, gross, incomeTaxWages, periods, supplemental });
+  if (year === 2026 && Object.hasOwn(residentGuides, code)) return calculateResident2026(code, input, incomeTaxWages, periods, state);
   if (code === 'NC' && year === 2026) return calculateNC(state, incomeTaxWages, periods, Boolean(input.bonus), input.nonresident);
   if (code === 'IL') return calculateIL({ year, state, incomeTaxWages, periods, supplemental });
   if (code === 'IA') return calculateIA({ year, state, incomeTaxWages, periods, supplemental });

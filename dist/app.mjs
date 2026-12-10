@@ -182,7 +182,7 @@ function comparisonPanel() {
 
 let lastAnnouncement='';
 function result(edited = false) {
-  let amount='',caption='',content='';
+  let amount='',caption='',content='',regionNotice='';
   currentPaycheck = null;
   const previousSources=$('result').querySelector('.sources')?.open;
   const invalid=$('editor').querySelector('input:invalid');
@@ -191,6 +191,7 @@ function result(edited = false) {
     if(invalid) throw new Error('Check '+(invalid.labels?.[0]?.textContent.trim() || 'the input')+' in the open section.');
     const input=model.mode==='gross'?{...model,earnings:[{type:'salary',method:model.grossBasis,amount:model.grossAmount}]}:model;
     const r=calculate(input);
+    regionNotice = r.region?.notice || '';
     const partial=r.region?.coverage!=='complete'||r.partial;
     const title=partial?'Partial take-home estimate':'Estimated take-home';
     amount=dollars(r.net);
@@ -226,6 +227,11 @@ function result(edited = false) {
     content='<h2>Paycheck estimate</h2><p class="amount">—</p><div class="coverage-note">'+esc(e.message)+'</div>'+comparisonPanel();
     const note=document.querySelector('[data-region-note]');if(note)note.textContent=e.message;
   }
+  const stateNote = document.querySelector('.state-note');
+  if (stateNote) {
+    if (stateNote.hasAttribute('data-live-coverage')) stateNote.textContent = regionNotice;
+    stateNote.hidden = model.workState !== landingState || model.differentHome || !stateNote.textContent.trim();
+  }
   $('result').innerHTML='<div class="result-inner">'+content+'</div>';
   const sources=$('result').querySelector('.sources');if(sources&&previousSources)sources.open=true;
   const sticky=$('mobile-total');sticky.hidden=false;
@@ -242,8 +248,6 @@ function result(edited = false) {
 function repaint(edited = false) {
   renderForms();
   result(edited);
-  const stateNote = document.querySelector('.state-note');
-  if (stateNote) stateNote.hidden = model.workState !== landingState || model.differentHome;
 }
 function edit(path,value) {
   if(path==='workState'){

@@ -146,3 +146,49 @@ test('North Carolina keeps pay-stub inputs for prior entries and cases outside t
   assert.ok(fieldsForState('NC', 2026, 'NC', {state}).some(s => s.key === 'manualState'));
   assert.deepEqual(dollars(calc('NC', {state:{...state, ncMethod:'automatic'}})), [103]);
 });
+
+test('Indiana reproduces the WH-4 example in Notice #1 and skips exemptions on a bonus', () => {
+  const state = {personal:5, dependents:3, firstTime:1, adopted:2, county:'Harrison'};
+  assert.deepEqual(dollars(calc('IN', {state, gross:800, periods:52})), [13.96,4.73]);
+  assert.deepEqual(dollars(calc('IN', {state, gross:800, periods:52, bonus:true})), [23.6,8]);
+  assert.deepEqual(dollars(calc('IN', {state:{...state, additional:4, countyExtra:3}, gross:800, periods:52})), [17.96,7.73]);
+  assert.equal(calc('IN').coverage, 'partial');
+  const choices = fieldsForState('IN').find(field => field.key === 'county').options;
+  assert.equal(choices.length, 94);
+  assert.equal(new Set(choices.map(option => option.value)).size, 94);
+  for (const {value} of choices.filter(option => option.value !== 'unknown')) {
+    assert.equal(calc('IN', {state:{county:value}}).coverage, 'complete', value);
+  }
+  assert.throws(() => calc('IN', {state:{adopted:0.5}}), /whole number/);
+});
+
+test('Boone County uses the start of the pay period for its October rate change', () => {
+  const boone = (payDate, boonePeriod) => calc('IN', {payDate, gross:1000, state:{county:'Boone',boonePeriod}});
+  assert.deepEqual(dollars(boone('2026-09-30')), [29.5,17]);
+  assert.equal(boone('2026-10-02').coverage, 'partial');
+  assert.deepEqual(dollars(boone('2026-10-02','before')), [29.5,17]);
+  assert.deepEqual(dollars(boone('2026-10-16','after')), [29.5,17.1]);
+});
+
+test('Kentucky and Michigan separate regular state withholding from local elections', () => {
+  for (const [code,gross,state,expected] of [['KY',3270,{},104.65], ['MI',3000,{allowances:1},106.6]]) {
+    const input = {gross, periods:12};
+    assert.deepEqual(dollars(calc(code, {...input,state})), [expected]);
+    assert.equal(calc(code, {...input,state}).coverage, 'partial');
+    assert.equal(calc(code, {...input,state:{...state, localChoice:'entered'}}).coverage, 'partial');
+    assert.equal(calc(code, {...input,state:{...state, localChoice:'none'}}).coverage, 'complete');
+    assert.deepEqual(dollars(calc(code, {...input,state:{...state, localChoice:'entered', localAmount:12, additional:2}})), [expected+2,12]);
+    assert.deepEqual(dollars(calc(code, {...input,state:{...state, localChoice:'entered', localAmount:12, exempt:true}})), [0,12]);
+  }
+  assert.deepEqual(dollars(calc('MI',{gross:1000, bonus:true,state:{allowances:3}})), [42.5]);
+  assert.equal(calc('KY',{gross:1000, bonus:true}).coverage, 'unavailable');
+});
+
+test('new resident rules preserve manual amounts, prior years and cross-state fallback', () => {
+  for (const code of ['MI','IN','KY']) {
+    assert.deepEqual(dollars(calc(code, {state:{manualState:25,manualLocal:8,manualInsurance:1}})), [25,8,1]);
+    assert.equal(calc(code,{year:2025}).coverage, 'unavailable');
+    assert.equal(calc(code,{homeState:'WA'}).coverage, 'unavailable');
+    assert.equal(calc(code,{nonresident:true}).coverage, 'unavailable');
+  }
+});
