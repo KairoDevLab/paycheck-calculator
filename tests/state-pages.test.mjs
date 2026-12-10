@@ -48,3 +48,17 @@ test('every state has a working calculator entry point, a reproducible example a
     assert.ok(!html.includes('{{'));
   }
 });
+
+test('all sitemap pages publish the branded square PNG and the root ICO contains the same image', async () => {
+  const png = await readFile(new URL('../dist/favicon.png', import.meta.url));
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16), 96);
+  assert.equal(png.readUInt32BE(20), 96);
+  const ico = await readFile(new URL('../dist/favicon.ico', import.meta.url));
+  assert.equal(ico.readUInt16LE(2), 1);
+  assert.deepEqual(ico.subarray(ico.readUInt32LE(18)), png);
+  for (const [,url] of (await read('/sitemap.xml')).matchAll(/<loc>(.*?)<\/loc>/g)) {
+    const html = await read(new URL(url).pathname+'index.html');
+    assert.match(html.split('</head>')[0], /<link rel="icon" type="image\/png" sizes="96x96" href="\/favicon.png">/);
+  }
+});

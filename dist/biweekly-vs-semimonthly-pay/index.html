@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#302619">
-  <title>Biweekly vs. semimonthly pay | Kairo Dev Lab</title>
-  <meta name="description" content="Compare 24 and 26 paychecks a year. See gross pay and estimated take-home side by side for a $78,000 salary, then try each schedule in the calculator.">
+  <title>Biweekly vs. Semimonthly Pay Calculator | Kairo Dev Lab</title>
+  <meta name="description" content="Enter your annual salary to compare gross pay per check and per month on biweekly and semimonthly schedules. See how a three-paycheck month affects your budget.">
   <link rel="canonical" href="https://paycheck.kairodevlab.com/biweekly-vs-semimonthly-pay/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Kairo Dev Lab">
   <meta property="og:url" content="https://paycheck.kairodevlab.com/biweekly-vs-semimonthly-pay/">
-  <meta property="og:title" content="Biweekly vs. semimonthly pay | Kairo Dev Lab">
-  <meta property="og:description" content="Compare 24 and 26 paychecks a year. See gross pay and estimated take-home side by side for a $78,000 salary, then try each schedule in the calculator.">
+  <meta property="og:title" content="Biweekly vs. Semimonthly Pay Calculator | Kairo Dev Lab">
+  <meta property="og:description" content="Enter your annual salary to compare gross pay per check and per month on biweekly and semimonthly schedules. See how a three-paycheck month affects your budget.">
   <meta property="og:image" content="https://paycheck.kairodevlab.com/assets/paycheck-preview.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
@@ -19,11 +19,11 @@
   <meta property="og:image:alt" content="Kairo Dev Lab Paycheck Calculator. A graphite calculator rests on two pay slips.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@KairoDevLab">
-  <meta name="twitter:title" content="Biweekly vs. semimonthly pay | Kairo Dev Lab">
-  <meta name="twitter:description" content="Compare 24 and 26 paychecks a year. See gross pay and estimated take-home side by side for a $78,000 salary, then try each schedule in the calculator.">
+  <meta name="twitter:title" content="Biweekly vs. Semimonthly Pay Calculator | Kairo Dev Lab">
+  <meta name="twitter:description" content="Enter your annual salary to compare gross pay per check and per month on biweekly and semimonthly schedules. See how a three-paycheck month affects your budget.">
   <meta name="twitter:image" content="https://paycheck.kairodevlab.com/assets/paycheck-preview.jpg">
   <meta name="twitter:image:alt" content="Kairo Dev Lab Paycheck Calculator. A graphite calculator rests on two pay slips.">
-  <link rel="icon" href="/assets/calculator.svg" type="image/svg+xml">
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
   <link rel="stylesheet" href="/site.css">
   <script type="module" src="/analytics.mjs"></script>
 </head>
@@ -36,22 +36,26 @@
       <button class="line-button" type="button" data-analytics="no">Decline</button>
     </section>
     <article class="pay-guide glass">
-      <h1>Biweekly vs. semimonthly pay</h1>
-      <p>Every other Friday and twice a month sound similar until you budget around payday. At a $78,000 annual salary, the usual biweekly check starts at <strong>$3,000 gross</strong>. The semimonthly check starts at <strong>$3,250 gross</strong>.</p>
-      <table><caption>One salaried paycheck at $78,000 a year</caption>
-        <thead><tr><th scope="col">Pay schedule</th><th scope="col">Checks per year</th><th scope="col">Gross per check</th><th scope="col">Estimated net</th></tr></thead>
-        <tbody><tr><th scope="row">Biweekly</th><td>26</td><td>$3,000.00</td><td>$2,450.12</td></tr>
-        <tr><th scope="row">Semimonthly</th><td>24</td><td>$3,250.00</td><td>$2,654.29</td></tr></tbody>
-      </table>
-      <p>These 2026 examples assume you live and work in Texas, file a current W-4 as single, and have no other withholding adjustments, benefits or prior taxable wages for the year. Federal income tax, Social Security and Medicare are included. <a href="https://www.irs.gov/pub/irs-prior/p15t--2026.pdf">IRS withholding tables for 2026</a></p>
-      <p class="guide-actions"><a href="/#biweekly-example">Try the biweekly example</a><a href="/#semimonthly-example">Try the semimonthly example</a></p>
-      <h2>Why is the twice-monthly check larger?</h2>
-      <p>Dividing $78,000 by 24 gives you $250 more gross pay on each check than dividing it by 26. The annual salary is the same. A biweekly payday falls every 14 days, so some months have three checks. A semimonthly schedule has two paydays each month, such as the 15th and the last day.</p>
-      <h2>Which amount should I enter?</h2>
-      <p>If your offer letter gives an annual salary, choose <strong>Annual salary</strong> and enter the full amount. If your pay stub already gives gross pay for that period, choose <strong>One paycheck</strong>. For hourly work, choose <strong>Itemized earnings</strong> and use the hours on that check. A twice-monthly period can include a different number of workdays each time.</p>
-      <p class="byline">Kairo Dev Lab · Reviewed December 7, 2026</p>
-      <p><a href="/states/">Paycheck calculators by state</a> · <a href="/washington-paycheck-deductions/">Washington paycheck deductions in 2026</a></p>
-    </article>
+  <h1>Biweekly vs. semimonthly pay calculator</h1>
+  <p>Biweekly means every two weeks, usually 26 paychecks a year. Semimonthly means twice a month, or 24 paychecks a year. The same annual salary gives you a different amount on payday.</p>
+  <label class="field" data-schedule-editor hidden><span>Annual gross salary ($)</span><input type="number" min="0" step="0.01" inputmode="decimal" value="78000" aria-describedby="schedule-help"></label>
+  <p id="schedule-help">The table divides your annual salary into equal checks before taxes and benefits. A two-check month is typical for either schedule.</p>
+  <table><caption>Gross pay at an annual salary of <span data-pay="annual">$78,000.00</span></caption>
+    <thead><tr><th scope="col">Pay period</th><th scope="col">Biweekly</th><th scope="col">Semimonthly</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">One paycheck</th><td data-pay="biweekly">$3,000.00</td><td data-pay="semimonthly">$3,250.00</td></tr>
+      <tr><th scope="row">Two-check month</th><td data-pay="twoBiweekly">$6,000.00</td><td data-pay="twoSemimonthly">$6,500.00</td></tr>
+      <tr><th scope="row">Three-check month</th><td data-pay="threeBiweekly">$9,000.00</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <h2>When will I get a third paycheck?</h2>
+  <p>Starting with a scheduled biweekly payday, count forward in 14-day steps on your payroll calendar. A month with three of those dates is a three-paycheck month. Semimonthly employers use two scheduled dates each month, such as the 15th and the last day. Check your employer’s calendar for holiday shifts.</p>
+  <p>Some biweekly calendars have 27 paydays. If yours does, check how your employer sets the amount of each check before using the 26-check estimate above.</p>
+  <h2>How much will I take home?</h2>
+  <p>Choose your work state, enter your annual salary and select your pay frequency. Add benefits and withholding from your pay stub. Pin that estimate, then switch pay frequency to compare take-home pay per check. For hourly pay, enter the actual hours in each period.</p>
+  <p class="guide-actions"><a href="/states/">Estimate take-home pay in your state</a></p>
+</article>
+<script type="module" src="/pay-schedules.mjs"></script>
     <footer class="site-footer"><span>Kairo Dev Lab</span> <button class="line-button" type="button" id="analytics-settings" hidden>Analytics settings</button></footer>
   </main>
 </body>

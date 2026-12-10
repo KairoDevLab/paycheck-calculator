@@ -63,7 +63,7 @@ async function page(path, template, {title, description, ...parts}) {
 await page('/', calculator, {
   heading:'Paycheck calculator', title:'Paycheck Calculator for Salary & Hourly Take-Home Pay | Kairo Dev Lab',
   description:'Estimate net pay per paycheck from annual salary, hourly wages, overtime or a bonus. Adjust W-4 withholding, state taxes and benefit deductions.',
-  attributes:'', guide:homeGuide, stateIntro:'',
+  attributes:'', guide:homeGuide, stateIntro:'<nav class="state-nav" aria-label="State calculators">'+link('/states/','Find your state paycheck calculator')+'</nav>',
 });
 
 const directoryGroups = {automatic:[], manual:[]};
@@ -78,7 +78,7 @@ for (const {code,name} of states) {
   if (manual && !withholdingGuides[code]) throw Error('Missing withholding guide for '+code);
   const path = code === 'WA' ? '/washington-paycheck-deductions/' : '/states/'+name.toLowerCase().replaceAll(' ','-')+'/';
   const heading = name+' paycheck calculator';
-  directoryGroups[manual ? 'manual' : 'automatic'].push('<li>'+link(path,name)+'</li>');
+  directoryGroups[manual ? 'manual' : 'automatic'].push('<li data-state-code="'+code+'">'+link(path,name)+'</li>');
 
   const firstElection = fieldsForState(code, 2026)[0];
   const note = manual
@@ -113,19 +113,20 @@ for (const {code,name} of states) {
   });
 }
 
-const group = (title,description,items) => `<section><h2>${title}</h2><p>${description}</p><ul class="state-list">${items.join('\n')}</ul></section>`;
+const group = (title,description,items) => `<section data-state-group><h2>${title}</h2><p>${description}</p><ul class="state-list">${items.join('\n')}</ul></section>`;
 await page('/states/', guidePage, {
   title:'Paycheck Calculators by State | Kairo Dev Lab',
   description:'Choose from all 50 state paycheck calculators. See which states calculate withholding automatically and where to enter deductions from your pay stub.',
   guide:`<article class="pay-guide glass">
   <h1>Paycheck calculators by state</h1>
   <p>Choose the state where you work to estimate one salary or hourly paycheck. Each calculator starts with the same home and work state. You can change your residence in State and local taxes.</p>
+  <div data-state-search hidden><label class="field"><span>Find a state by name or abbreviation</span><input type="search" placeholder="State name or abbreviation" autocomplete="off"></label><p role="status" aria-live="polite"></p></div>
   ${group('States with automatic rules','For 2026 paychecks. Some localities, insurance elections and cross-state situations need additional information.',directoryGroups.automatic)}
   ${group('States with pay-stub inputs','Federal taxes and benefits are calculated for you. Enter state withholding, local taxes and employee insurance from one pay stub.',directoryGroups.manual)}
-</article>`});
+</article><script type="module" src="/state-search.mjs"></script>`});
 await page('/biweekly-vs-semimonthly-pay/', guidePage, {
-  title:'Biweekly vs. semimonthly pay | Kairo Dev Lab',
-  description:'Compare 24 and 26 paychecks a year. See gross pay and estimated take-home side by side for a $78,000 salary, then try each schedule in the calculator.',
+  title:'Biweekly vs. Semimonthly Pay Calculator | Kairo Dev Lab',
+  description:'Enter your annual salary to compare gross pay per check and per month on biweekly and semimonthly schedules. See how a three-paycheck month affects your budget.',
   guide:(await read('content/biweekly-vs-semimonthly.html')).trimEnd(),
 });
 await writeFile(new URL('sitemap.xml',output), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
