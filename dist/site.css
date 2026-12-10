@@ -256,7 +256,7 @@ summary { cursor: pointer; }
   .guide-page .topbar, .guide-page .guide-actions, .guide-links { display: none; }
 }
 
-.state-nav { display: flex; gap: .65rem; align-items: center; margin: 0 0 .7rem; font-size: .9rem; }
+.state-nav { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin: 0 0 .7rem; font-size: .9rem; }
 .state-note { padding: .8rem 1rem; margin-bottom: 1rem; }
 .state-guide h2:not(:first-child) { margin-top: 1.5rem; }
 .state-guide .guide-actions { margin-block: 1rem; }

@@ -124,3 +124,25 @@ test('California source wages for Nevada residents and wages between income-tax-
   assert.equal(calc('CA', { homeState: 'NV' }).coverage, 'complete');
   assert.equal(calc('TX', { homeState: 'FL' }).coverage, 'complete');
 });
+
+test('2026 NC-30 annualized method matches the official weekly example and handles elections', () => {
+  const example = { gross: 450, periods: 52, state: { allowances: 2 } };
+  assert.deepEqual(dollars(calc('NC', example)), [4]);
+  assert.deepEqual(dollars(calc('NC', { ...example, state: { allowances: 2, additional: 10 } })), [14]);
+  assert.deepEqual(dollars(calc('NC', { ...example, state: { allowances: 2, filing: 'head' } })), [0]);
+  assert.deepEqual(dollars(calc('NC', { gross: 100, state: { additional: 5 } })), [5]);
+  assert.deepEqual(dollars(calc('NC', { state: { exempt: true, additional: 5 } })), [0]);
+  assert.equal(calc('NC', { incomeTaxWages: 2500 }).lines[0].amount, 82);
+  assert.throws(() => calc('NC', { state: { allowances: 1.5 } }), /whole number/);
+});
+
+test('North Carolina keeps pay-stub inputs for prior entries and cases outside the regular 2026 method', () => {
+  for (const extra of [{year: 2025}, {bonus: true}, {nonresident: true}, {homeState: 'VA'}]) {
+    assert.equal(calc('NC', extra).coverage, 'unavailable');
+    assert.deepEqual(dollars(calc('NC', {...extra, state:{manualState: 12}})), [12]);
+  }
+  const state = {manualState: 27, manualLocal: 3};
+  assert.deepEqual(dollars(calc('NC', {state})), [27, 3]);
+  assert.ok(fieldsForState('NC', 2026, 'NC', {state}).some(s => s.key === 'manualState'));
+  assert.deepEqual(dollars(calc('NC', {state:{...state, ncMethod:'automatic'}})), [103]);
+});

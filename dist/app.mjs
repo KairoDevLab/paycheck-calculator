@@ -3,6 +3,7 @@ import { bindFormChanges } from './form-change.mjs';
 import { installPayCalendar, payDateField } from './pay-date.mjs';
 import { recordEstimate } from './analytics.mjs';
 import { calculate, periodsByFrequency } from './engine.mjs';
+import { withholdingGuides } from './state-withholding-links.mjs';
 import { jurisdictions, fieldsForState } from './jurisdictions.mjs';
 
 const $ = id => document.getElementById(id);
@@ -114,6 +115,8 @@ function federalForm() {
 }
 function locationForm() {
   const schema=fieldsForState(model.workState,Number(model.payDate.slice(0,4)),model.homeState,model);
+  const guide = model.workState === model.homeState && model.payDate.startsWith('2026') && schema.some(s => s.key === 'manualState')
+    ? withholdingGuides[model.workState] : null;
   const inputs = schema.filter(s => s.type !== 'checkbox').map(s => {
     const path = 'state.' + s.key;
     return s.type === 'select' ? select(s.label, path, s.options, s.default)
@@ -122,7 +125,8 @@ function locationForm() {
   const elections = schema.filter(s => s.type === 'checkbox').map(s => check(s.label, 'state.' + s.key, s.default));
   return select('Work state or territory','workState',stateNames)+check('I live in another state or territory','differentHome')+(model.differentHome?select('Home state or territory','homeState',stateNames):'')+
     (inputs.length ? fields(...inputs) : '')+
-    (elections.length ? '<div class="check-list">'+elections.join('')+'</div>' : '')+'<p class="note" data-region-note></p>';
+    (elections.length ? '<div class="check-list">'+elections.join('')+'</div>' : '')+'<p class="note" data-region-note></p>'+
+    (guide ? '<p class="note"><a href="'+esc(guide)+'" target="_blank" rel="noopener">'+esc(stateNames[model.workState])+' withholding instructions</a></p>' : '');
 }
 function benefitsForm() {
   const entries=model.benefits.flatMap((b,i)=>{

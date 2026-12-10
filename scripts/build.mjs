@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { calculate } from '../dist/engine.mjs';
 import { fieldsForState, jurisdictions } from '../dist/jurisdictions.mjs';
 import weeklyWages from '../content/weekly-wages-2026-q2.json' with { type: 'json' };
-import withholdingGuides from '../content/state-withholding-links.json' with { type: 'json' };
+import { withholdingGuides } from '../dist/state-withholding-links.mjs';
 
 const origin = 'https://paycheck.kairodevlab.com';
 const wageSource = 'https://www.bls.gov/news.release/archives/cewqtr_12022026.htm';
@@ -24,11 +24,12 @@ function render(template, parts) {
   });
 }
 
-function pageMetadata(path, title, description) {
+function pageMetadata(path, title, description, schema) {
   const url = origin + path;
   const image = origin + '/assets/paycheck-preview.jpg';
   const alt = 'Kairo Dev Lab Paycheck Calculator. A graphite calculator rests on two pay slips.';
   return [
+    ...(schema ? ['<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org', ...schema}).replaceAll('<','\\u003c')+'</script>'] : []),
     `<title>${escape(title)}</title>`,
     `<meta name="description" content="${escape(description)}">`,
     `<link rel="canonical" href="${url}">`,
@@ -52,17 +53,18 @@ function pageMetadata(path, title, description) {
 }
 
 const paths = new Set();
-async function page(path, template, {title, description, ...parts}) {
+async function page(path, template, {title, description, schema, ...parts}) {
   if (paths.has(path)) throw Error('Duplicate route: '+path);
   paths.add(path);
   const dir = new URL('.'+path, output);
   await mkdir(dir, {recursive:true});
-  await writeFile(new URL('index.html', dir), render(template, {...parts, metadata:pageMetadata(path,title,description)}));
+  await writeFile(new URL('index.html', dir), render(template, {...parts, metadata:pageMetadata(path,title,description,schema)}));
 }
 
 await page('/', calculator, {
   heading:'Paycheck calculator', title:'Paycheck Calculator for Salary & Hourly Take-Home Pay | Kairo Dev Lab',
   description:'Estimate net pay per paycheck from annual salary, hourly wages, overtime or a bonus. Adjust W-4 withholding, state taxes and benefit deductions.',
+  schema:{'@type':'WebSite', name:'Kairo Dev Lab', alternateName:'Kairo Dev Lab Paycheck Calculator', url:origin+'/'},
   attributes:'', guide:homeGuide, stateIntro:'<nav class="state-nav" aria-label="State calculators">'+link('/states/','Find your state paycheck calculator')+'</nav>',
 });
 
@@ -97,7 +99,7 @@ for (const {code,name} of states) {
       <table><caption>${name} paycheck for June 26, 2026</caption><thead><tr><th scope="col">Pay-stub line</th><th scope="col">Amount</th></tr></thead><tbody>${table}</tbody></table>
       <p>${manual ? 'The example excludes state withholding, local taxes and state insurance. Enter the amounts for one check to include them. ' : escape(result.region.notice)+' '}Assumes you live and work in ${name}, file a current W-4 as single, use the default state elections and have no benefits, extra withholding or prior taxable wages.</p>
       <p class="guide-actions">${link('?example=state-wage#editor','Load this example in the calculator')}</p>
-      <h3>${name} withholding sources</h3>
+${code === 'NC' ? await read('content/north-carolina-withholding.html') : ''}      <h3>${name} withholding sources</h3>
       <ul>${stateSources.map(item => '<li>'+item+'</li>').join('')}<li>${link('https://www.irs.gov/forms-pubs/about-publication-15-t','IRS federal withholding methods')}</li></ul>
       <nav class="guide-links" aria-label="Related calculators and guides">${link('/states/','All state paycheck calculators')} ${link('/biweekly-vs-semimonthly-pay/','Biweekly vs. semimonthly pay')}</nav>
     </article>`;
@@ -106,8 +108,13 @@ for (const {code,name} of states) {
     : `Calculate take-home pay for a ${name} salary or hourly paycheck. See employee deductions and a worked biweekly example with official withholding sources.`;
   await page(path, calculator, {
     heading, title:name+' Paycheck Calculator for Salary & Hourly Pay | Kairo Dev Lab', description,
+    schema:{'@type':'BreadcrumbList', itemListElement:[
+      {'@type':'ListItem',position:1,name:'Paycheck calculator',item:origin+'/'},
+      {'@type':'ListItem',position:2,name:'All states',item:origin+'/states/'},
+      {'@type':'ListItem',position:3,name,item:origin+path},
+    ]},
     attributes:` data-work-state="${code}" data-example-gross="${gross}" data-example-date="${exampleDate}"`,
-    stateIntro:`<nav class="state-nav" aria-label="Calculator navigation">${link('/','Paycheck calculator')} <span aria-hidden="true">/</span> ${link('/states/','All states')}</nav>
+    stateIntro:`<nav class="state-nav" aria-label="Calculator navigation">${link('/','Paycheck calculator')} <span aria-hidden="true">/</span> ${link('/states/','All states')} <span aria-hidden="true">/</span> <span aria-current="page">${escape(name)}</span></nav>
     <p class="state-note glass">${escape(note)}${manual ? ' <button class="line-button" type="button" data-state-inputs>Enter pay-stub deductions</button>' : ''}</p>`,
     guide:code === 'WA' ? washingtonGuide+guide : guide,
   });

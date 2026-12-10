@@ -188,7 +188,7 @@ function forward(input, earnings, rules, periods, frequency) {
   const region = calculateJurisdiction({
     workState: input.workState, homeState: input.homeState, payDate: input.payDate, periods, gross,
     incomeTaxWages: wages, ficaWages: fica, state: input.state || {}, priorWages: number(ytd.state, 'Prior state wages'),
-    supplemental: flat, bonus, benefits, healthHsa: total(benefits.filter(line => line.type === 'hsa')),
+    supplemental: flat, bonus, nonresident: federal.nonresident, benefits, healthHsa: total(benefits.filter(line => line.type === 'hsa')),
   });
   taxes.push(...region.lines);
   const taxTotal = total(taxes);

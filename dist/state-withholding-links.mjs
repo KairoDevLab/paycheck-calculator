@@ -1,4 +1,4 @@
-{
+export const withholdingGuides = {
   "AL": "https://www.revenue.alabama.gov/individual-corporate/withholding-tax-2/",
   "AR": "https://www.dfa.arkansas.gov/wp-content/uploads/withholdInstructions_2026.pdf",
   "CO": "https://tax.colorado.gov/DR0004",
@@ -33,4 +33,4 @@
   "VA": "https://www.tax.virginia.gov/withholding-tax",
   "WV": "https://tax.wv.gov/Business/Withholding/Pages/WithholdingTaxQuestionsAndAnswers.aspx",
   "WI": "https://www.revenue.wi.gov/DOR%20Publications/pb166.pdf"
-}
+};

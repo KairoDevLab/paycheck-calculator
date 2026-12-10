@@ -1,3 +1,4 @@
+import { withholdingGuides } from './state-withholding-links.mjs';
 import { calculatePuertoRico, puertoRicoFields } from './puerto-rico.mjs';
 
 export const jurisdictions = [
@@ -38,6 +39,7 @@ const nyCity = source('New York · NYC withholding, 2026', 'https://www.tax.ny.g
 const nyYonkers = source('New York · Yonkers withholding, 2026', 'https://www.tax.ny.gov/pdf/publications/withholding/nys50_t_y.pdf');
 const nyPfl = source('New York · Paid Family Leave, 2026', 'https://www.wcb.ny.gov/content/main/forms/PFLDocs/pfl-pay-deduction-notice-2026.pdf');
 const nyDisability = source('New York · Disability contributions', 'https://apps.wcb.ny.gov/content/main/DisabilityBenefits/employee-disability-benefits.jsp');
+const ncGuide = source('North Carolina DOR · 2026 NC-30 withholding guide', 'https://www.ncdor.gov/income-tax-withholding-tables-and-instructions-employers/open');
 const azElection = source('Arizona DOR · Form A-4', 'https://azdor.gov/forms/withholding-forms/arizona-withholding-percentage-election');
 const akRates = source('Alaska Labor · UI wage bases and rates', 'https://labor.alaska.gov/estax/faq/WagesDeductions.htm');
 const akBenefits = source('Alaska Labor · Employment security tax handbook', 'https://labor.alaska.gov/estax/documents/taxbook.pdf');
@@ -65,6 +67,10 @@ const manual = [
   number('manualLocal', 'Local withholding from your pay stub ($)'),
   number('manualInsurance', 'State insurance contributions from your pay stub ($)'),
 ];
+
+function ncMethod(state) {
+  return state.ncMethod ?? (manual.some(field => Number(state[field.key]) > 0) ? 'manual' : 'automatic');
+}
 
 export function fieldsForState(code, year = 2026, homeState = code, model) {
   year = Number(year);
@@ -98,6 +104,18 @@ export function fieldsForState(code, year = 2026, homeState = code, model) {
   if (code === 'AZ') return [
     select('rate', 'Arizona Form A-4 election', ['0', '0.5', '1', '1.5', '2', '2.5', '3', '3.5'].map(x => [x, x === '0' ? '0% (exempt)' : x + '%']), '2'), extra,
   ];
+  if (code === 'NC' && year === 2026) {
+    const state = model?.state ?? {};
+    const isBonus = (model?.mode === 'gross' && model.payType === 'bonus') || (model?.mode === 'grossUp' && model.grossUpType === 'bonus');
+    if (isBonus || model?.federal?.nonresident) return manual;
+    const method = select('ncMethod', 'North Carolina withholding method', [
+      ['automatic', 'Estimate using NC-4 or NC-4 EZ'], ['manual', 'Enter pay-stub amounts (including NC-4 NRA)'],
+    ], ncMethod(state));
+    if (ncMethod(state) === 'manual') return [method, ...manual];
+    return [method, select('filing', 'NC-4 filing status', [
+      ['single', 'Single, married or surviving spouse'], ['head', 'Head of household'],
+    ]), number('allowances', 'NC-4 allowances', '1'), extra, checkbox('exempt', 'Exempt from North Carolina withholding')];
+  }
   if (code === 'IL') return [
     number('allowances', 'IL-W-4 line 1 allowances', '1'),
     number('extraAllowances', 'IL-W-4 line 2 allowances', '1'), extra,
@@ -318,6 +336,19 @@ function incomeTaxOnly(label, tax, sources) {
   return { lines: [line(label, tax)], coverage: 'complete', notice: '', sources };
 }
 
+function calculateNC(state, wages, periods, bonus, nonresident) {
+  if (bonus || nonresident || ncMethod(state) === 'manual') {
+    const result = manualWithholding(state, 'Enter state deductions from one check. Automatic North Carolina estimates cover regular wages under NC-4 and NC-4 EZ.');
+    return { ...result, sources: [ncGuide] };
+  }
+  const deduction = state.filing === 'head' ? 19125 : 12750;
+  const allowances = count(state.allowances, 'NC-4 allowances');
+  const annualTaxable = Math.max(0, wages * periods - deduction - 2500 * allowances);
+  const withholding = Math.round(annualTaxable * 0.0409 / periods);
+  const extraTax = amount(state.additional, 'additional North Carolina withholding');
+  return incomeTaxOnly('North Carolina income tax', state.exempt ? 0 : withholding + extraTax, [ncGuide]);
+}
+
 function calculateIL({ year, state, incomeTaxWages, periods, supplemental }) {
   const annualAllowances = count(state.allowances, 'IL-W-4 line 1') * (year === 2026 ? 2925 : 2850)
     + count(state.extraAllowances, 'IL-W-4 line 2') * 1000;
@@ -435,6 +466,7 @@ export function calculateJurisdiction(input) {
   if (code === 'CA') return calculateCA({ year, state, periods, incomeTaxWages, ficaWages, healthHsa, supplemental, bonus });
   if (code === 'PR') return calculatePuertoRico({ ...input, state, year, periods, gross, bonus: Boolean(input.bonus) });
   if (code === 'NY' && year === 2026) return calculateNY({ state, gross, incomeTaxWages, periods, supplemental });
+  if (code === 'NC' && year === 2026) return calculateNC(state, incomeTaxWages, periods, Boolean(input.bonus), input.nonresident);
   if (code === 'IL') return calculateIL({ year, state, incomeTaxWages, periods, supplemental });
   if (code === 'IA') return calculateIA({ year, state, incomeTaxWages, periods, supplemental });
   if (code === 'LA') return calculateLA({ year, state, incomeTaxWages, periods });
@@ -459,5 +491,7 @@ export function calculateJurisdiction(input) {
   }
   if (code === 'WA') return calculateWA({ year, state, gross, priorWages: amount(input.priorWages, 'prior Washington Paid Leave wages') });
   if (noWageTax.has(code)) return { lines: [], coverage: 'complete', notice: `${name} has no state income tax on wages.`, sources: [noTaxSource] };
-  return manualWithholding(state, `Automatic state and local withholding for ${name} is unavailable for ${year}. Enter amounts from your pay stub to include them.`);
+  const result = manualWithholding(state, `Automatic state and local withholding for ${name} is unavailable for ${year}. Enter amounts from your pay stub to include them.`);
+  if (year === 2026 && withholdingGuides[code]) result.sources = [source(name+' withholding guidance', withholdingGuides[code])];
+  return result;
 }

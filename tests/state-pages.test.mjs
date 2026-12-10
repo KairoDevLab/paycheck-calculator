@@ -62,3 +62,25 @@ test('all sitemap pages publish the branded square PNG and the root ICO contains
     assert.match(html.split('</head>')[0], /<link rel="icon" type="image\/png" sizes="96x96" href="\/favicon.png">/);
   }
 });
+
+test('Google can read the site name and each state breadcrumb directly from the published HTML', async () => {
+  const schema = html => JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  const home = schema(await read('/index.html'));
+  assert.equal(home['@type'], 'WebSite');
+  assert.equal(home.name, 'Kairo Dev Lab');
+  assert.equal(home.url, origin+'/');
+  for (const {name,code} of jurisdictions.filter(({code}) => !['PR','DC'].includes(code))) {
+    const path = code === 'WA' ? '/washington-paycheck-deductions/' : '/states/'+name.toLowerCase().replaceAll(' ','-')+'/';
+    const html = await read(path+'index.html');
+    const trail = schema(html);
+    assert.equal(trail['@type'], 'BreadcrumbList');
+    assert.deepEqual(trail.itemListElement.map(i => [i.position, i.item]), [[1,origin+'/'],[2,origin+'/states/'],[3,origin+path]]);
+    assert.equal(trail.itemListElement[2].name, name);
+    assert.ok(html.includes('<span aria-current="page">'+name+'</span>'));
+    const {region} = calculate({frequency:'weekly', payDate:'2026-01-15', workState:code, homeState:code, earnings:[]});
+    if (region.coverage === 'unavailable') {
+      assert.equal(region.sources[0].label, name+' withholding guidance');
+      assert.ok(html.includes(region.sources[0].url));
+    }
+  }
+});
