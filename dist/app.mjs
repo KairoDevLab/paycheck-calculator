@@ -5,6 +5,7 @@ import { recordEstimate } from './analytics.mjs';
 import { calculate, periodsByFrequency } from './engine.mjs';
 import { withholdingGuides } from './state-withholding-links.mjs';
 import { jurisdictions, fieldsForState } from './jurisdictions.mjs';
+import { localSources } from './city-taxes.mjs';
 
 const $ = id => document.getElementById(id);
 const dollars = n => n.toLocaleString('en-US', {style:'currency',currency:'USD'});
@@ -30,22 +31,23 @@ const model = {
   federal:{status:'single',legacy:false,nonresident:false,multipleJobs:false,dependentCredit:0,otherIncome:0,deductions:0,extra:0,allowances:0,exemptFit:false,exemptSS:false,exemptMedicare:false},
   ytd:{ss:0,medicare:0,supplemental:0,state:0},grossAmount:3000,grossBasis:'period',payType:'salary',flatBonus:false,
 };
+const original = structuredClone(model);
 const examples = {
-  '#biweekly-example': {workState:'TX', homeState:'TX', grossBasis:'annual', grossAmount:78000, frequency:'biweekly'},
-  '#semimonthly-example': {workState:'TX', homeState:'TX', grossBasis:'annual', grossAmount:78000, frequency:'semimonthly'},
+  '#biweekly-example': {grossBasis:'annual', grossAmount:78000, frequency:'biweekly'},
+  '#semimonthly-example': {grossBasis:'annual', grossAmount:78000, frequency:'semimonthly'},
   '#washington-example': {workState:'WA', homeState:'WA'},
 };
 if (Object.hasOwn(examples, location.hash)) {
   Object.assign(model, examples[location.hash], {payDate:'2026-12-07'});
 }
 const example = new URLSearchParams(location.search).get('example');
-if (document.body.dataset.workState && example === 'state-wage') {
+if (document.body.dataset.workState && (example === 'state-wage' || location.hash === '#state-wage')) {
   model.grossAmount = Number(document.body.dataset.exampleGross);
   model.payDate = document.body.dataset.exampleDate;
 } else if (landingState === 'WA' && example === 'washington') {
   model.payDate = '2026-12-07';
 }
-let active='pay', updatedTimer;
+let active=location.hash === '#city-tax' ? 'location' : 'pay', updatedTimer;
 const read=path=>path.split('.').reduce((value,key)=>value?.[key],model);
 function assign(path,value) {
   const parts=path.split('.'), last=parts.pop();
@@ -82,7 +84,7 @@ function summaries() {
   return {
     pay:grossLabel+' · '+frequencies[model.frequency],
     federal:model.flatBonus&&model.mode==='gross'&&model.payType==='bonus'?'Supplemental bonus withholding':(model.federal.exemptFit?'Income tax exempt':({single:'Single',married:'Married',head:'Head of household',marriedHigher:'Married at single rate'}[model.federal.status]))+' · '+(model.federal.extra?dollars(Number(model.federal.extra))+' extra per check':model.federal.legacy?'Legacy W-4':'W-4'),
-    location:stateNames[model.workState]+(model.differentHome?' · Lives in '+stateNames[model.homeState]:' · Same home and work state'),
+    location:stateNames[model.workState]+(model.differentHome?' · Lives in '+stateNames[model.homeState]:'')+' · '+(currentPaycheck?.city || 'City and local taxes'),
     benefits:b?(adjustments.length>1?adjustments.length+' deductions':(health[b.type]||retirement[b.type])+' · '+(b.method==='percent'?compact(b.amount)+'%':dollars(Number(b.amount)))):'None added',
   };
 }
@@ -99,6 +101,7 @@ function payForm() {
     (model.payType==='bonus'?check('Use supplemental flat withholding','flatBonus'):''):
     model.earnings.map(earningsRow).join('')+'<div class="row-actions">'+action('+ Add earnings','add-earning')+action('+ Add overtime','add-overtime')+'</div>';
   return base+fields(select('Pay frequency','frequency',frequencies),payDateField(model.payDate))+select('Work state or territory','workState',stateNames)+
+    action('City and local taxes','city-tax')+
     advanced('Prior taxable wages this year','<p class="note">Enter wages already paid by this employer before this paycheck. These amounts determine wage caps.</p>',fields(field('Social Security wages ($)','ytd.ss'),field('Medicare wages ($)','ytd.medicare'),field('State taxable wages ($)','ytd.state'),field('Supplemental wages ($)','ytd.supplemental')));
 }
 function federalForm() {
@@ -113,17 +116,46 @@ function federalForm() {
   return '<p class="subheading">W-4 version</p>'+segment('W-4 version','federal.legacy',{false:'2020 or later',true:'2019 or earlier'})+elections+
     advanced('Exemptions and residency',check('Nonresident alien withholding adjustment applies','federal.nonresident'),check('Exempt from federal income tax','federal.exemptFit'),exemptionFields);
 }
+function cityHelp() {
+  const code=model.workState;
+  const city=model.state.city;
+  if(city==='custom')return 'Use a local payroll rate, a fixed deduction or both. This replaces the city or pay-stub local amount. Enter any separate county or district tax only once.';
+  const help={
+    MI:'Use your city withholding certificate. Choose your home city first if it taxes your income. For a nonresident, select your predominant work city.',
+    MO:'Residents pay on all eligible wages. If you live outside city limits, enter only the share earned inside the city. St. Louis County and the city are separate.',
+    OH:'Check your work address and home school district separately. Enter any additional resident withholding after credit for workplace tax.',
+    PA:'Use the address lookup for resident and work rates. The Philadelphia options assume all work is in Philadelphia.',
+    NY:'New York City taxes residents. Yonkers also withholds on qualifying nonresident wages.',
+    WV:'Count only weeks subject to this city’s service fee on this check.',
+    CO:'Use city earnings for the month. Mark the fee paid if payroll has already collected it.',
+    OR:'The Eugene option assumes all pay is for work at an eligible Eugene business. Include the base and premium portions of overtime.',
+    MD:'Choose your home jurisdiction. If your pay stub combines Maryland and local withholding, enter that total just once.',
+    IN:'Your Indiana county tax is calculated separately. Avoid adding the county amount twice.',
+  };
+  const source=localSources[city] || localSources[code];
+  const note=help[code] || 'If your locality is missing, enter its payroll rate or the amount withheld on one check.';
+  return esc(note)+(source?' <a href="'+esc(source[1])+'" target="_blank" rel="noopener">'+esc(source[0])+'</a>':'');
+}
+
 function locationForm() {
   const schema=fieldsForState(model.workState,Number(model.payDate.slice(0,4)),model.homeState,model);
   const guide = model.workState === model.homeState && model.payDate.startsWith('2026') && schema.some(s => s.key === 'manualState')
     ? withholdingGuides[model.workState] : null;
-  const inputs = schema.filter(s => s.type !== 'checkbox').map(s => {
+  const control = s => {
     const path = 'state.' + s.key;
-    return s.type === 'select' ? select(s.label, path, s.options, s.default)
-      : field(s.label, path, {fallback:s.default ?? 0, min:s.min ?? 0, max:s.max, step:s.step ?? '0.01'});
-  });
-  const elections = schema.filter(s => s.type === 'checkbox').map(s => check(s.label, 'state.' + s.key, s.default));
+    if (s.type === 'checkbox') return check(s.label,path,s.default);
+    if (s.type === 'text') return '<label class="field"><span>'+esc(s.label)+'</span><input type="text" maxlength="60" autocomplete="off" data-path="'+path+'" value="'+esc(read(path))+'"></label>';
+    if(s.type === 'select'){
+      const search = s.options.length > 100 ? '<label class="field"><span>Filter '+esc(s.label.toLowerCase())+' options</span><input type="search" placeholder="Type a name or code" autocomplete="off" data-filter="'+path+'"></label>' : '';
+      return search+select(s.label, path, s.options, s.default);
+    }
+    return field(s.label, path, {fallback:s.default ?? 0, min:s.min ?? 0, max:s.max, step:s.step ?? '0.01'});
+  };
+  const inputs = schema.filter(s => !s.local && s.type !== 'checkbox').map(control);
+  const elections = schema.filter(s => !s.local && s.type === 'checkbox').map(control);
+  const local = schema.filter(s => s.local).map(control).join('');
   return select('Work state or territory','workState',stateNames)+check('I live in another state or territory','differentHome')+(model.differentHome?select('Home state or territory','homeState',stateNames):'')+
+    '<section class="city-tax" id="city-tax" aria-label="City and local taxes">'+local+'<p class="note">'+cityHelp()+'</p></section>'+
     (inputs.length ? fields(...inputs) : '')+
     (elections.length ? '<div class="check-list">'+elections.join('')+'</div>' : '')+'<p class="note" data-region-note></p>'+
     (guide ? '<p class="note"><a href="'+esc(guide)+'" target="_blank" rel="noopener">'+esc(stateNames[model.workState])+' withholding instructions</a></p>' : '');
@@ -163,7 +195,7 @@ function comparisonPanel() {
   }
   const context = check => [frequencies[check.frequency], check.date,
     check.home === check.work ? check.work : 'Work '+check.work+' / home '+check.home,
-    check.partial ? 'Partial estimate' : ''].filter(Boolean).map(esc).join(' · ');
+    check.city, check.partial ? 'Partial estimate' : ''].filter(Boolean).map(esc).join(' · ');
   const clear = '<button class="line-button" type="button" data-compare>End comparison</button>';
   const change = currentPaycheck && changePerCheck(pinnedPaycheck, currentPaycheck);
   let headline = 'Correct the current inputs to continue comparing.';
@@ -250,12 +282,21 @@ function repaint(edited = false) {
   result(edited);
 }
 function edit(path,value) {
+  if(path==='state.city' && value!==model.state.city) {
+    const localKeys = fieldsForState(model.workState, electionYear, model.homeState, model).filter(field => field.local);
+    for (const {key} of localKeys) delete model.state[key];
+    delete model.state.locality;
+    delete model.state.localChoice;
+    delete model.state.otherCity;
+    delete model.state.cityShare;
+    delete model.state.oldWeeks;
+  }
   if(path==='workState'){
     model.state={};
     if(!model.differentHome)model.homeState=value;
   }
   if(path==='homeState') model.state={};
-  if(path==='differentHome') { model.state={};model.homeState=value?(model.workState==='TX'?'CA':'TX'):model.workState; }
+  if(path==='differentHome') { model.state={};model.homeState=value?(model.workState==='WA'?'OR':'WA'):model.workState; }
   if(path==='federal.legacy'){
     if(value&&model.federal.status==='head'||!value&&model.federal.status==='marriedHigher')model.federal.status='single';
   }
@@ -267,6 +308,15 @@ function edit(path,value) {
 }
 $('editor').addEventListener('input',e=>{
   const el=e.target;
+  if(el.dataset.filter){
+    const picker=$('editor').querySelector('select[data-path="'+el.dataset.filter+'"]');
+    const query=el.value.trim().toLowerCase();
+    for(const option of picker.options) {
+      option.hidden=!option.selected && !option.textContent.toLowerCase().includes(query) && !option.value.includes(query);
+    }
+    return;
+  }
+  if(el.dataset.path==='state.cityName'){edit(el.dataset.path,el.value);result(true);}
   if(el.matches('input[type=number][data-path]')){edit(el.dataset.path,el.value===''?0:el.valueAsNumber);result(true);}
 });
 bindFormChanges($('editor'), (path, value, el) => {
@@ -278,6 +328,26 @@ bindFormChanges($('editor'), (path, value, el) => {
 document.querySelector('main').addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
   const {openSection,mode,set,value,action:act}=button.dataset;
+  if(act==='city-tax'){
+    active='location';
+    repaint();
+    $('city-tax').scrollIntoView({block:'center'});
+    $('city-tax').querySelector('select').focus({preventScroll:true});
+    return;
+  }
+  if(button.hasAttribute('data-example')){
+    Object.assign(model, structuredClone(original));
+    if(button.dataset.example==='state-wage'){
+      model.grossAmount=Number(document.body.dataset.exampleGross);
+      model.payDate=document.body.dataset.exampleDate;
+    } else model.payDate='2026-12-07';
+    electionYear=model.payDate.slice(0,4);
+    active='pay';
+    repaint();
+    $('editor').scrollIntoView({block:'start'});
+    $('toggle-pay').focus({preventScroll:true});
+    return;
+  }
   if(button.hasAttribute('data-compare')){
     pinnedPaycheck = pinnedPaycheck ? null : currentPaycheck;
     result();
@@ -315,3 +385,5 @@ installPayCalendar($('editor'), value => {
 });
 $('mobile-total').addEventListener('click',()=>{$('result').scrollIntoView({block:'start'});$('result').focus({preventScroll:true});});
 repaint();
+if (location.hash === '#city-tax') $('city-tax').scrollIntoView({block:'center'});
+if (location.hash === '#state-wage') $('editor').scrollIntoView({block:'start'});

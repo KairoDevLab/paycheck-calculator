@@ -83,6 +83,10 @@ legend { padding: 0; }
 .section-body > * + *, .advanced[open] > * + * { margin-top: 14px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
 .fields > .field:only-child { grid-column: 1 / -1; }
+.city-tax { padding-block: 14px; border-block: 1px solid var(--fine-line); }
+.city-tax > * + * { margin-top: 12px; }
+.city-tax a { color: var(--ink); }
+.pay-comparison small, .section-heading small { overflow-wrap: anywhere; }
 .check-list { display: grid; gap: 9px; }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .field > span, .field > label { color: var(--muted); font-size: .825rem; letter-spacing: 0; }
@@ -260,7 +264,8 @@ summary { cursor: pointer; }
 .state-note { padding: .8rem 1rem; margin-bottom: 1rem; }
 .state-guide h2:not(:first-child) { margin-top: 1.5rem; }
 .state-guide .guide-actions { margin-block: 1rem; }
-.state-list { padding: 0; list-style: none; columns: 3 10rem; column-gap: 1.5rem; }
+.state-list { padding: 0; list-style: none; columns: 3 14rem; column-gap: 1.5rem; }
+.state-list a + a { margin-left: .4rem; color: var(--muted); font-size: .84rem; }
 .state-list li { break-inside: avoid; }
 .state-list a { display: inline-block; padding-block: .4rem; }
 @media (max-width: 480px) {

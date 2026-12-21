@@ -1,4 +1,5 @@
 import { countyRates } from './indiana-counties.mjs';
+import { addCityTaxes, cityFields, cityOptions, localSources } from './city-taxes.mjs';
 import { withholdingGuides } from './state-withholding-links.mjs';
 import { calculatePuertoRico, puertoRicoFields } from './puerto-rico.mjs';
 
@@ -70,6 +71,22 @@ const manual = [
 ];
 
 const residentGuides = {
+  MD: [source('Maryland · 2026 employer withholding guide', withholdingGuides.MD),
+    source('Maryland · County and Baltimore City rates', 'https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/legal-publications/facts/withholding-tax-facts-2026.pdf')],
+  OH: [
+    source('Ohio · Employer withholding tables', withholdingGuides.OH),
+    source(...localSources.OH),
+  ],
+  MA: [
+    source('Massachusetts DOR · 2026 Circular M, page 12', 'https://www.mass.gov/doc/massachusetts-circular-m-income-tax-withholding-tables-at-50-effective-january-1-2026/download#page=12'),
+    source('Massachusetts · Paid leave contributions', 'https://www.mass.gov/info-details/paid-family-and-medical-leave-employer-contribution-rates-and-calculator'),
+    source('Massachusetts · Paid leave wages', 'https://www.mass.gov/info-details/wage-contributions-reporting-for-paid-family-and-medical-leave'),
+  ],
+  WI: [source('Wisconsin DOR · W-166, pages 26–27', withholdingGuides.WI+'#page=26')],
+  MO: [
+    source('Missouri DOR · 2026 withholding formula', 'https://dor.mo.gov/forms/Withholding%20Formula_2026.pdf'),
+    source('Missouri DOR · MO W-4', 'https://dor.mo.gov/forms/MO%20W-4.pdf'),
+  ],
   IN: [source('Indiana DOR · Departmental Notice #1', 'https://www.in.gov/dor/files/reference/dn01.pdf')],
   KY: [source('Kentucky DOR · 2026 withholding formula', 'https://revenue.ky.gov/Forms/2026%20Withholding%20Formula.pdf'),
     source('Kentucky Secretary of State · Local occupational tax districts', 'https://web.sos.ky.gov/occupationaltax/')],
@@ -81,14 +98,49 @@ function payStubMethod(state) {
   return state.withholdingMethod ?? (manual.some(field => Number(state[field.key]) > 0) ? 'manual' : 'automatic');
 }
 
+function usePayStub(code, bonus, nonresident) {
+  return nonresident || (bonus && ['KY', 'MA', 'WI', 'OH'].includes(code));
+}
+
 function residentFields(code, model) {
   const state = model?.state ?? {};
   const bonus = (model?.mode === 'gross' && model.payType === 'bonus') || (model?.mode === 'grossUp' && model.grossUpType === 'bonus');
-  if (model?.federal?.nonresident || (bonus && code === 'KY')) return manual;
+  if (usePayStub(code, bonus, model?.federal?.nonresident)) return manual;
   const method = select('withholdingMethod', 'State withholding method', [
     ['automatic', 'Calculate from payroll elections'], ['manual', 'Enter deductions from a pay stub'],
   ], payStubMethod(state));
   if (payStubMethod(state) === 'manual') return [method, ...manual];
+  const exempt = checkbox('exempt', 'Exempt from state income tax withholding');
+  if (code === 'MD') return [method, select('mdCounty','County of residence or Baltimore City', [
+    ['unknown','Choose your residence'], ...Object.keys(marylandRates).map(name => [name,name]),
+  ]), select('filing','Maryland filing status', [['single','Single or married separately'],['joint','Joint, head of household or surviving spouse']]),
+    number('allowances','MW507 exemptions','1'),extra,checkbox('exempt','Exempt from Maryland and local withholding')];
+  if (code === 'OH') return [method, number('allowances', 'Ohio IT 4 exemptions', '1'), extra, exempt];
+  if (code === 'WI') return [method, select('filing', 'WT-4 withholding status', [
+    ['single', 'Single or married at single rate'], ['married', 'Married'],
+  ]), number('allowances', 'WT-4 exemptions', '1'), extra, exempt];
+  if (code === 'MA') {
+    const fields = [method, number('allowances', 'M-4 total exemptions', '1'),
+      select('blind', 'M-4 blindness exemptions', [['0', 'None'], ['1', 'One'], ['2', 'Two']]), extra,
+      checkbox('head', 'Filing as head of household'), exempt,
+      select('priorMethod', 'Prior FICA deduction this year', [['estimate', 'Use prior wages'], ['entered', 'Enter deduction already used']]),
+      select('pfml', 'Employee paid leave contribution', [['standard', 'Full employee share (0.46%)'], ['none', 'Covered by employer or exempt'], ['entered', 'Enter my deduction']])];
+    if (state.priorMethod === 'entered') fields.push(number('priorFica', 'Prior deduction used toward $2,000 cap ($)'));
+    if (state.pfml === 'entered') fields.push(number('pfmlAmount', 'Paid leave per paycheck ($)'));
+    return fields;
+  }
+  if (code === 'MO') {
+    const fields = [method];
+    if (!bonus) fields.push(select('filing', 'MO W-4 filing status', [
+      ['single', 'Single, separate or spouse works'], ['married', 'Married, spouse does not work'], ['head', 'Head of household'],
+    ]));
+    fields.push(select('moElection', 'MO W-4 withholding', [
+      ['standard', 'Standard or additional'], ['fixed', 'Line 3 reduced amount'], ['exempt', 'Exempt'],
+    ]));
+    if (state.moElection === 'fixed') fields.push(number('fixedTax', 'Line 3 amount per check ($)'));
+    else if (state.moElection !== 'exempt') fields.push(extra);
+    return fields;
+  }
   if (code === 'IN') {
     const fields = [method];
     if (!bonus) fields.push(number('personal', 'WH-4 line 5 personal exemptions', '1'),
@@ -119,13 +171,48 @@ function ncMethod(state) {
 }
 
 export function fieldsForState(code, year = 2026, homeState = code, model) {
+  const state = model?.state ?? {};
+  const elections = localElections(state);
+  const schema = payrollFields(code, year, homeState, {...model,state:elections});
+  const date = model?.payDate ?? year+'-01-01';
+  const choices = cityOptions(code, date);
+  const manualEntry = schema.some(item => item.key === 'manualState');
+  const native = schema.find(item => ['locality','localChoice'].includes(item.key));
+  const locals = [];
+  const stateFields = [];
+  for (const item of schema) {
+    if (item === native) continue;
+    if (['cityAdditional','cityAllowances','yonkersAdditional','localAmount','manualLocal'].includes(item.key)) {
+      if (item.key === 'manualLocal' && (elections.locality === 'other' || (manualEntry && !state.city))) locals.push(item);
+      if (item.key === 'localAmount' && elections.localChoice === 'entered') locals.push(item);
+      if (item.key.startsWith('city') && ['nyc','nycWorkYonkers'].includes(elections.locality)) locals.push(item);
+      if (item.key === 'yonkersAdditional' && ['yonkers','workYonkers','nycWorkYonkers'].includes(elections.locality)) locals.push(item);
+    } else stateFields.push(item);
+  }
+  if (code === 'MD' && !manualEntry) return stateFields.map(item => item.key === 'mdCounty' ? {...item,local:true} : item);
+  const options = [['', manualEntry ? 'Use pay-stub withholding' : 'Choose city or local tax']];
+  options.push(['none','No local tax withheld']);
+  if (native) {
+    for (const {value,label} of native.options) {
+      if (!['unknown','none','entered'].includes(value)) options.push([native.key+':'+value,label]);
+    }
+  }
+  if (code === 'OH' && Number(year) === 2026) options.push(['noMunicipal','No work city tax · check school district']);
+  if (code === 'PA' && !manualEntry) options.push(['paEit','Other PA municipality · compare rates']);
+  options.push(['custom','Enter a city rate or amount'], ...choices);
+  const picker = select('city', code === 'OH' ? 'Work municipality' : 'City or local tax', options);
+  return [...stateFields, ...[picker,...locals,...cityFields(code, model ?? {state}, {select, number, checkbox})]
+    .map(item => ({...item, local:true}))];
+}
+
+function payrollFields(code, year, homeState, model) {
   year = Number(year);
   const crossState = crossStateRule(code, homeState);
   if (![2025, 2026].includes(year) || crossState === 'manual') return manual;
   if (crossState === 'reciprocal') return [
     checkbox('reciprocity', 'My nonresidence certificate is on file'),
     checkbox('withholdResident', 'Employer withholds my resident state tax', true),
-    ...fieldsForState(homeState, year),
+    ...payrollFields(homeState, year, homeState, model),
   ];
   if (year === 2026 && Object.hasOwn(residentGuides, code)) return residentFields(code, model);
   if (code === 'PR') return puertoRicoFields({ number, select, checkbox }, model);
@@ -180,7 +267,8 @@ export function fieldsForState(code, year = 2026, homeState = code, model) {
   if (code === 'PA') return [
     select('locality', 'Pennsylvania local withholding', [
       ['unknown', 'Select a locality'], ['philadelphia', 'Live and work in Philadelphia'],
-      ['other', 'Other municipality or divided work locations'],
+      ['phillyWork', 'Work in Philadelphia, live outside'],
+      ['other', 'Enter combined local withholding'],
     ]),
     number('manualLocal', 'Other local income and services tax per check ($)'),
     extra, checkbox('exempt', 'Exempt from Pennsylvania income tax withholding'),
@@ -403,12 +491,131 @@ function calculateIndiana(input, wages, periods, state) {
   return { lines, sources, coverage: 'complete', notice: '' };
 }
 
+const marylandRates = {
+  Allegany:.032, 'Anne Arundel':null, 'Baltimore City':.032, 'Baltimore County':.032,
+  Calvert:.032, Caroline:.032, Carroll:.0303, Cecil:.0274, Charles:.0303, Dorchester:.033,
+  Frederick:null, Garrett:.0265, Harford:.0306, Howard:.032, Kent:.033, Montgomery:.032,
+  'Prince George’s':.032, 'Queen Anne’s':.032, Somerset:.032, 'St. Mary’s':.032,
+  Talbot:.024, Washington:.0295, Wicomico:.032, Worcester:.0225,
+};
+
+function calculateMaryland(wages, periods, state, bonus) {
+  const joint = state.filing === 'joint';
+  const annual = Math.max(0, wages * periods - 3400 - 3200 * count(state.allowances,'MW507 exemptions'));
+  const limits = joint ? [150000,175000,225000,300000,600000,1200000] : [100000,125000,150000,250000,500000,1000000];
+  let stateTax = annual * .0475;
+  for (const [index,limit] of limits.entries()) {
+    stateTax += Math.max(0, annual - limit) * (index === 4 ? .005 : .0025);
+  }
+  const skip = state.exempt || (!bonus && wages * periods < 5000);
+  const withholding = bonus ? wages * .065 : stateTax / periods;
+  const result = incomeTaxOnly('Maryland income tax', skip ? 0 :
+    withholding + amount(state.additional,'extra Maryland withholding'), residentGuides.MD);
+  const county = state.mdCounty;
+  if (!Object.hasOwn(marylandRates, county)) {
+    return {...result, coverage:'partial', notice:'Choose your Maryland county of residence or Baltimore City to include local withholding.'};
+  }
+  let local = marylandRates[county] * annual;
+  if (county === 'Anne Arundel') {
+    local = annual * .027 + Math.max(0,annual - (joint ? 75000 : 50000)) * .0024
+      + Math.max(0,annual - (joint ? 480000 : 400000)) * .0026;
+  }
+  if (county === 'Frederick') {
+    const rate = annual <= 25000 ? .0225 : annual <= (joint ? 100000 : 50000) ? .0275 :
+      annual <= (joint ? 250000 : 150000) ? .0296 : .032;
+    local = annual * rate;
+  }
+  const localTax = bonus ? wages * (marylandRates[county] ?? .032) : local / periods;
+  result.lines.push(line(county+' local tax', skip ? 0 : localTax));
+  result.cityName = county;
+  result.notice = 'Annualized estimate using the actual local rate. Payroll tables may group rates or round by pay period.';
+  return result;
+}
+
+function calculateWisconsin(wages, periods, state) {
+  const annual = wages * periods;
+  const married = state.filing === 'married';
+  const deduction = married
+    ? Math.max(0, 9461 - .20 * Math.max(0, annual - 25727))
+    : Math.max(0, 6702 - .12 * Math.max(0, annual - 17780));
+  const taxable = annual - deduction - count(state.allowances, 'WT-4 exemptions') * 400;
+  const tax = bracketTax([
+    [0, .0354, 0], [12760, .0465, 451.70], [25520, .053, 1045.04], [280950, .0765, 14582.83],
+  ], taxable);
+  return incomeTaxOnly('Wisconsin income tax', state.exempt ? 0 :
+    tax / periods + amount(state.additional, 'additional Wisconsin tax'), residentGuides.WI);
+}
+
+function calculateMissouri(wages, periods, state, bonus) {
+  const deductions = {single:16100, married:32200, head:24150};
+  const filing = state.filing ?? 'single';
+  if (!Object.hasOwn(deductions, filing)) throw new RangeError('Choose an MO W-4 filing status.');
+  const taxable = Math.max(0, wages * periods - deductions[filing]);
+  let annual = Math.max(0, taxable - 9436) * .047;
+  for (const [index, rate] of [.02, .025, .03, .035, .04, .045].entries()) {
+    const slice = Math.max(0, Math.min(1348, taxable - (index + 1) * 1348));
+    annual += slice * rate;
+  }
+  let tax = (bonus ? wages * .047 : annual / periods) + amount(state.additional, 'additional Missouri tax');
+  if (state.moElection === 'fixed') tax = amount(state.fixedTax, 'MO W-4 line 3');
+  if (state.moElection === 'exempt') tax = 0;
+  return incomeTaxOnly('Missouri income tax', Math.round(tax), residentGuides.MO);
+}
+
+const massachusettsFactors = {
+  52: {base:66, each:19, minimum:154, head:2.31, blind:2.12},
+  26: {base:131, each:38, minimum:308, head:4.62, blind:4.23},
+  24: {base:141, each:42, minimum:333, head:5, blind:4.58},
+  12: {base:284, each:83, minimum:667, head:10, blind:9.17},
+};
+
+function calculateMassachusetts(input, wages, periods, state) {
+  const factors = massachusettsFactors[periods];
+  if (!factors) throw new RangeError('Choose a supported Massachusetts payroll frequency.');
+  const exemptions = count(state.allowances, 'M-4 exemptions');
+  const blind = count(state.blind, 'blindness exemptions');
+  if (blind > 2) throw new RangeError('Choose up to two M-4 blindness exemptions.');
+  const prior = state.priorMethod === 'entered' ? amount(state.priorFica, 'prior FICA deduction') :
+    (input.exemptSS ? 0 : amount(input.priorSocialSecurityWages, 'prior Social Security wages') * .062) +
+    (input.exemptMedicare ? 0 : amount(input.priorMedicareWages, 'prior Medicare wages') * .0145);
+  const fica = Math.min(amount(input.employeeFica, 'employee FICA'), Math.max(0, 2000 - prior));
+  const deduction = exemptions ? factors.base + factors.each * exemptions : 0;
+  const taxable = Math.max(0, wages - fica - deduction);
+  const incomeTax = .05 * taxable + .04 * Math.max(0, taxable - 1107750 / periods);
+  const credits = (state.head ? factors.head : 0) + blind * factors.blind;
+  const skip = state.exempt || (exemptions > 0 && wages < factors.minimum);
+  const tax = skip ? 0 : Math.max(0, incomeTax - credits) + amount(state.additional, 'additional Massachusetts tax');
+  const result = incomeTaxOnly('Massachusetts income tax', tax, residentGuides.MA);
+  let eligible = input.gross;
+  for (const benefit of input.benefits ?? []) {
+    if (benefit.type.includes('403b')) eligible -= amount(benefit.amount, '403(b) contribution');
+  }
+  const remaining = Math.max(0, 184500 - amount(input.priorWages, 'prior PFML wages'));
+  let premium = Math.min(eligible, remaining) * .0046;
+  if (state.pfml === 'none') premium = 0;
+  if (state.pfml === 'entered') premium = amount(state.pfmlAmount, 'paid leave contribution');
+  result.lines.push(line('Massachusetts paid leave', premium));
+  return result;
+}
+
 function calculateResident2026(code, input, wages, periods, state) {
   const sources = residentGuides[code];
-  if (payStubMethod(state) === 'manual' || input.nonresident || (input.bonus && code === 'KY')) {
+  if (payStubMethod(state) === 'manual' || usePayStub(code, input.bonus, input.nonresident)) {
     return { ...manualWithholding(state, 'Use state, local and insurance deductions from one paycheck for this election.'), sources };
   }
   if (code === 'IN') return calculateIndiana(input, wages, periods, state);
+  if (code === 'MD') return calculateMaryland(wages, periods, state, input.bonus);
+  if (code === 'OH') {
+    const taxable = wages * periods - count(state.allowances, 'IT 4 exemptions') * 650;
+    const schedule = input.payDate >= '2026-08-01'
+      ? [[0,.016,0],[26050,.0299,416.80],[100000,.034,2627.91]]
+      : [[0,.01775,0],[26050,.0299,462.39],[100000,.0364,2673.50]];
+    const tax = bracketTax(schedule, taxable) / periods + amount(state.additional, 'additional Ohio tax');
+    return incomeTaxOnly('Ohio income tax', state.exempt ? 0 : tax, sources);
+  }
+  if (code === 'MA') return calculateMassachusetts(input, wages, periods, state);
+  if (code === 'WI') return calculateWisconsin(wages, periods, state);
+  if (code === 'MO') return calculateMissouri(wages, periods, state, input.bonus);
   const michigan = code === 'MI';
   let deduction = 3360;
   if (michigan) deduction = input.bonus ? 0 : count(state.allowances, 'MI-W4 exemptions') * 5900;
@@ -483,12 +690,15 @@ function calculatePA({ state, gross, ficaWages, payDate }) {
     source('Pennsylvania DLI · Employee contributions', 'https://www.pa.gov/agencies/dli/resources/for-employers-and-educators/how-to-file/uc-tax/yearly-tax-highlights'),
     source('Pennsylvania DCED · Local tax lookup', 'https://apps.dced.pa.gov/Munstats-Public/FindLocalTax.aspx'),
   ];
-  if (state.locality === 'philadelphia') {
-    const rate = payDate >= '2026-07-01' ? .03735 : payDate >= '2025-07-01' ? .0374 : .0375;
+  if (['philadelphia','phillyWork'].includes(state.locality)) {
+    const resident = state.locality === 'philadelphia';
+    const rates = payDate >= '2026-07-01' ? [.03735,.03425] : payDate >= '2025-07-01' ? [.0374,.0343] : [.0375,.0344];
+    const rate = rates[resident ? 0 : 1];
     lines.push(line('Philadelphia Wage Tax', gross * rate));
     sources.push(source('Philadelphia Revenue · Wage Tax', 'https://www.phila.gov/services/business-self-employment/business-taxes/wage-tax-employers/'));
     return { lines, sources, coverage: 'complete', notice: '' };
   }
+  if (state.locality === 'none') return {lines, sources, coverage:'complete', notice:''};
   if (state.locality === 'other' && state.manualLocal > 0) {
     lines.push(line('Local income and services tax (entered)', amount(state.manualLocal, 'local tax')));
   }
@@ -521,7 +731,43 @@ function calculateWA({ year, state, gross, priorWages }) {
   };
 }
 
+function localElections(state) {
+  if (!state.city) return state;
+  const elections = {...state, localChoice:'none', locality:'none', manualLocal:0};
+  if (state.city.startsWith('locality:')) {
+    elections.locality = state.city.slice('locality:'.length);
+    if (elections.locality === 'other') elections.manualLocal = state.manualLocal;
+  }
+  return elections;
+}
+
 export function calculateJurisdiction(input) {
+  const {workState, homeState = workState, state = {}} = input;
+  const year = Number(input.year ?? String(input.payDate).slice(0,4));
+  const selected = state.city;
+  const elections = localElections(state);
+  const result = calculatePayroll({...input, state:elections});
+  if (workState === 'MD' && homeState === 'MD' && year === 2026 && !input.nonresident && payStubMethod(state) === 'automatic') return result;
+  if (!selected) {
+    if (year === 2026 && ['MO','OH'].includes(workState) && result.coverage === 'complete') {
+      result.coverage = 'partial';
+      result.notice = workState === 'OH' ? 'Choose a work municipality and home school district or confirm no local tax.' :
+        'Choose Kansas City, St. Louis or no local tax in City and local taxes.';
+    }
+    return result;
+  }
+  if (![2025,2026].includes(year)) return result;
+  if (selected.startsWith('locality:')) {
+    const names = {nyc:'New York City', yonkers:'Yonkers', workYonkers:'Yonkers', nycWorkYonkers:'NYC + Yonkers',
+      philadelphia:'Philadelphia', phillyWork:'Philadelphia'};
+    return {...result, cityName:names[elections.locality]};
+  }
+  return addCityTaxes(result, {...input, state, homeState, payDate:input.payDate ?? year+'-01-01',
+    gross:Number(input.gross), ficaWages:Number(input.ficaWages ?? input.gross),
+    incomeTaxWages:Number(input.incomeTaxWages ?? input.gross)}, {amount, count, line, money});
+}
+
+function calculatePayroll(input) {
   const { workState: code, homeState = code, state = {}, supplemental = false, bonus = true } = input;
   const year = Number(input.year ?? String(input.payDate).slice(0, 4));
   const gross = amount(input.gross, 'gross pay');
@@ -543,7 +789,7 @@ export function calculateJurisdiction(input) {
     const agreement = source('Iowa DOR · Iowa–Illinois reciprocal agreement', 'https://revenue.iowa.gov/taxes/tax-guidance/individual-income-tax/iowa-illinois-reciprocal-agreement');
     if (!state.reciprocity) return { lines: [], coverage: 'unavailable', sources: [agreement], notice: 'Confirm the nonresidence certificate filed with your employer to apply Iowa–Illinois reciprocity.' };
     if (state.withholdResident === false) return { lines: [], coverage: 'complete', sources: [agreement], notice: 'Resident state withholding is turned off for this paycheck. The reciprocal agreement assigns wage income to your home state.' };
-    const resident = calculateJurisdiction({ ...input, workState: homeState, homeState });
+    const resident = calculatePayroll({ ...input, workState: homeState, homeState });
     return { ...resident, notice: 'Iowa–Illinois reciprocity applies the resident state’s withholding election.', sources: [agreement, ...resident.sources] };
   }
   if (crossState === 'california-work') {

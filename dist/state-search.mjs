@@ -10,7 +10,8 @@ function filterStates() {
   for (const group of groups) {
     let matches = 0;
     for (const state of group.querySelectorAll('[data-state-code]')) {
-      const matched = codes.has(query) ? state.dataset.stateCode.toLowerCase() === query : state.textContent.toLowerCase().includes(query);
+      const matched = codes.has(query) ? state.dataset.stateCode.toLowerCase() === query :
+        state.firstElementChild.textContent.toLowerCase().includes(query) || state.dataset.places?.toLowerCase().includes(query);
       state.hidden = !matched;
       if (matched) matches++;
     }
@@ -18,7 +19,7 @@ function filterStates() {
     count += matches;
   }
   search.querySelector('[role="status"]').textContent = !query ? '' : count === 0
-    ? 'No matching states. Try another name or abbreviation.'
+    ? 'No match. Search for your work state to enter a local rate or amount.'
     : count + (count === 1 ? ' state found.' : ' states found.');
 }
 

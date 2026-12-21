@@ -6,7 +6,7 @@ export function bindFormChanges(editor, update) {
   editor.addEventListener('change', event => {
     const control = event.target;
     const path = control.dataset.path;
-    if (!path || control.type === 'number') return;
+    if (!path || control.type === 'number' || control.type === 'text') return;
 
     const value = control.type === 'checkbox' ? control.checked : control.value;
     const touchPicker = control.tagName === 'SELECT' && (pointerType === 'touch' || pointerType === 'pen');

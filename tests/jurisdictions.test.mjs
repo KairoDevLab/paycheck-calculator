@@ -77,7 +77,8 @@ test('Washington Paid Leave has a wage cap and WA Cares continues above it', () 
 });
 
 test('unsupported configurations do not silently use zero or a different year’s tables', () => {
-  assert.equal(calc('OH').coverage, 'unavailable');
+  assert.equal(calc('OH', {year:2025}).coverage, 'unavailable');
+  assert.equal(calc('OH').coverage, 'partial');
   assert.equal(calc('CA', { year: 2027 }).coverage, 'unavailable');
   assert.deepEqual(dollars(calc('OH', { state: { manualState: 112, manualLocal: 9 } })), [112, 9]);
   assert.equal(calc('OH', { state: { manualState: 112 } }).coverage, 'partial');

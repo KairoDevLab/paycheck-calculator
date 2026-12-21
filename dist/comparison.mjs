@@ -9,6 +9,7 @@ export function paycheckSnapshot(result, input) {
     date: input.payDate,
     work: input.workState,
     home: input.homeState,
+    city: result.region?.cityName,
   };
 }
 

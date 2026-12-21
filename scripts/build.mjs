@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { calculate } from '../dist/engine.mjs';
 import { fieldsForState, jurisdictions } from '../dist/jurisdictions.mjs';
+import { cityNames } from '../dist/city-taxes.mjs';
 import weeklyWages from '../content/weekly-wages-2026-q2.json' with { type: 'json' };
 import { withholdingGuides } from '../dist/state-withholding-links.mjs';
 
@@ -63,13 +64,22 @@ async function page(path, template, {title, description, schema, ...parts}) {
 
 await page('/', calculator, {
   heading:'Paycheck calculator', title:'Paycheck Calculator for Salary & Hourly Take-Home Pay | Kairo Dev Lab',
-  description:'Estimate net pay per paycheck from annual salary, hourly wages, overtime or a bonus. Adjust W-4 withholding, state taxes and benefit deductions.',
+  description:'Estimate take-home pay from salary, hourly wages, overtime or a bonus. Compare paychecks with city taxes, state withholding, W-4 changes and benefits.',
   schema:{'@type':'WebSite', name:'Kairo Dev Lab', alternateName:'Kairo Dev Lab Paycheck Calculator', url:origin+'/'},
   attributes:'', guide:homeGuide, stateIntro:'<nav class="state-nav" aria-label="State calculators">'+link('/states/','Find your state paycheck calculator')+'</nav>',
 });
 
 const withholdingArticles = {
   IN: 'indiana', KY: 'kentucky', MI: 'michigan', NC: 'north-carolina',
+  MA:'massachusetts', MO:'missouri', WI:'wisconsin', OH:'ohio', MD:'maryland', PA:'pennsylvania',
+};
+const descriptions = {
+  MO:'Calculate Missouri take-home pay with your MO W-4. Compare Kansas City and St. Louis earnings tax for residents and commuters.',
+  MA:'Estimate Massachusetts income tax and paid leave contributions per paycheck. Adjust M-4 exemptions, prior FICA deductions and employee premiums.',
+  WI:'Estimate Wisconsin take-home pay using WT-4 exemptions, filing status and the W-166 withholding formula. See weekly and biweekly examples.',
+  OH:'Estimate Ohio paycheck withholding by pay date. Choose your work municipality, home school district and IT 4 exemptions.',
+  MD:'Estimate Maryland take-home pay with MW507 exemptions, Baltimore City or county income tax, and a separate breakdown of state and local withholding.',
+  MI:'Compare Michigan take-home pay across all 24 income-tax cities. Adjust MI-W4 exemptions, home and work cities, and the share earned in a city.',
 };
 const directoryGroups = {automatic:[], manual:[]};
 for (const {code,name} of states) {
@@ -83,9 +93,12 @@ for (const {code,name} of states) {
   if (manual && !withholdingGuides[code]) throw Error('Missing withholding guide for '+code);
   const path = code === 'WA' ? '/washington-paycheck-deductions/' : '/states/'+name.toLowerCase().replaceAll(' ','-')+'/';
   const heading = name+' paycheck calculator';
-  directoryGroups[manual ? 'manual' : 'automatic'].push('<li data-state-code="'+code+'">'+link(path,name)+'</li>');
+  const places = cityNames(code);
+  const placeSearch = places.length ? ' data-places="'+escape(places.join('|'))+'"' : '';
+  const cityLink = places.length ? ' '+link(path+'#city-tax','City taxes') : '';
+  directoryGroups[manual ? 'manual' : 'automatic'].push('<li data-state-code="'+code+'"'+placeSearch+'>'+link(path,name)+cityLink+'</li>');
 
-  const firstElection = fieldsForState(code, 2026)[0];
+  const firstElection = fieldsForState(code, 2026).find(field => !field.local);
   const note = manual
     ? 'Federal taxes are calculated automatically. Enter '+name+' withholding, local taxes and employee insurance from one pay stub.'
     : result.region.notice || (firstElection ? 'In State and local taxes, review “'+firstElection.label+'” against your payroll elections.' : '');
@@ -101,7 +114,7 @@ for (const {code,name} of states) {
       <p>At the statewide average weekly wage of ${money(weekly)}, two weeks of gross pay come to ${money(gross)}. This example uses the average for covered jobs in April–June 2026. ${link(wageSource,'BLS state wage data, Table 3')}</p>
       <table><caption>${name} paycheck for June 26, 2026</caption><thead><tr><th scope="col">Pay-stub line</th><th scope="col">Amount</th></tr></thead><tbody>${table}</tbody></table>
       <p>${manual ? 'The example excludes state withholding, local taxes and state insurance. Enter the amounts for one check to include them. ' : escape(result.region.notice)+' '}Assumes you live and work in ${name}, file a current W-4 as single, use the default state elections and have no benefits, extra withholding or prior taxable wages.</p>
-      <p class="guide-actions">${link('?example=state-wage#editor','Load this example in the calculator')}</p>
+      <p class="guide-actions"><button class="line-button" type="button" data-example="state-wage">Load this example in the calculator</button></p>
 ${withholdingArticles[code] ? await read('content/'+withholdingArticles[code]+'-withholding.html') : ''}      <h3>${name} withholding sources</h3>
       <ul>${stateSources.map(item => '<li>'+item+'</li>').join('')}<li>${link('https://www.irs.gov/forms-pubs/about-publication-15-t','IRS federal withholding methods')}</li></ul>
       <nav class="guide-links" aria-label="Related calculators and guides">${link('/states/','All state paycheck calculators')} ${link('/biweekly-vs-semimonthly-pay/','Biweekly vs. semimonthly pay')}</nav>
@@ -110,7 +123,7 @@ ${withholdingArticles[code] ? await read('content/'+withholdingArticles[code]+'-
     ? `Estimate a ${name} salary or hourly paycheck with federal taxes and benefits. Enter state and local deductions from your pay stub and compare a worked example.`
     : `Calculate take-home pay for a ${name} salary or hourly paycheck. See employee deductions and a worked biweekly example with official withholding sources.`;
   await page(path, calculator, {
-    heading, title:name+' Paycheck Calculator for Salary & Hourly Pay | Kairo Dev Lab', description,
+    heading, title:name+' Paycheck Calculator for Salary & Hourly Pay | Kairo Dev Lab', description:descriptions[code] ?? description,
     schema:{'@type':'BreadcrumbList', itemListElement:[
       {'@type':'ListItem',position:1,name:'Paycheck calculator',item:origin+'/'},
       {'@type':'ListItem',position:2,name:'All states',item:origin+'/states/'},
@@ -130,7 +143,9 @@ await page('/states/', guidePage, {
   guide:`<article class="pay-guide glass">
   <h1>Paycheck calculators by state</h1>
   <p>Choose the state where you work to estimate one salary or hourly paycheck. Each calculator starts with the same home and work state. You can change your residence in State and local taxes.</p>
-  <div data-state-search hidden><label class="field"><span>Find a state by name or abbreviation</span><input type="search" placeholder="State name or abbreviation" autocomplete="off"></label><p role="status" aria-live="polite"></p></div>
+  <div data-state-search hidden><label class="field"><span>Find a state or supported city</span><input type="search" placeholder="Try Detroit, Kansas City or OH" autocomplete="off"></label><p role="status" aria-live="polite"></p></div>
+  <h2>Which location affects my check?</h2>
+  <p>Ohio uses a work municipality and a home school district. Michigan can withhold for two cities on one check. Maryland uses your county of residence or Baltimore City. Select <strong>City taxes</strong> below to open local elections. For an unlisted city, open its state and enter the rate or flat amount from payroll.</p>
   ${group('States with automatic rules','For 2026 paychecks. Some localities, insurance elections and cross-state situations need additional information.',directoryGroups.automatic)}
   ${group('States with pay-stub inputs','Federal taxes and benefits are calculated for you. Enter state withholding, local taxes and employee insurance from one pay stub.',directoryGroups.manual)}
 </article><script type="module" src="/state-search.mjs"></script>`});
