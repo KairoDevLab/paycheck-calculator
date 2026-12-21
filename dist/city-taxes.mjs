@@ -1,4 +1,5 @@
 import { municipalities, districts } from './ohio-rates.mjs';
+import { paFields, paLocal, paNames } from './pennsylvania-local.mjs';
 
 const michigan = {
   Albion:600, 'Battle Creek':750, 'Benton Harbor':750, 'Big Rapids':600, Detroit:600,
@@ -46,12 +47,13 @@ export function cityNames(code) {
   if (code === 'MD') return ['Baltimore City','Baltimore County'];
   if (code === 'OH') return ohioCities.map(([,city]) => city.name);
   if (code === 'NY') return ['New York City', 'NYC', 'Yonkers'];
-  if (code === 'PA') return ['Philadelphia'];
+  if (code === 'PA') return paNames;
   return cities[code] ?? [];
 }
 
 export function cityOptions(code, date) {
   if (!date?.startsWith('2026')) return [];
+  if (code === 'PA') return [['paRegister','Find by municipality and school district']];
   if (code === 'OH') return ohioCities.filter(([,city]) => !city.start || date >= city.start)
     .map(([id,city]) => [id, city.name+' · '+percent(city.rate)+(city.name === 'Shawnee Hills' ? ' ('+id+')' : '')]);
   return (cities[code] ?? []).map(name => [name, name]);
@@ -61,6 +63,7 @@ export function cityFields(code, model, {select, number, checkbox}) {
   const state = model.state ?? {};
   const city = state.city;
   const fields = [];
+  if (city === 'paRegister' && code === 'PA') return paFields(model, {select,number});
   if (city === 'paEit') return [
     {type:'text', key:'cityName', label:'Pennsylvania municipality'},
     {...number('homeRate','Total resident EIT rate (%)','0.0001'),max:100},
@@ -125,6 +128,7 @@ export function addCityTaxes(result, input, {amount, count, line, money}) {
   const cite = ([label,url]) => {
     if (!result.sources.some(item => item.url === url)) result.sources = [...result.sources,{label,url}];
   };
+  if (code === 'PA' && city === 'paRegister') return paLocal(input,{add,cite,pending,amount},result);
   if (code === 'PA' && city === 'paEit') {
     const name = String(state.cityName ?? '').trim().slice(0,60);
     const rate = Math.max(amount(state.homeRate,'resident EIT rate'),amount(state.workRate,'workplace EIT rate'));

@@ -74,6 +74,7 @@ const withholdingArticles = {
   MA:'massachusetts', MO:'missouri', WI:'wisconsin', OH:'ohio', MD:'maryland', PA:'pennsylvania',
 };
 const descriptions = {
+  PA:'Calculate Pennsylvania take-home pay by municipality and school district. Compare local earned income tax, services tax and Philadelphia Wage Tax.',
   MO:'Calculate Missouri take-home pay with your MO W-4. Compare Kansas City and St. Louis earnings tax for residents and commuters.',
   MA:'Estimate Massachusetts income tax and paid leave contributions per paycheck. Adjust M-4 exemptions, prior FICA deductions and employee premiums.',
   WI:'Estimate Wisconsin take-home pay using WT-4 exemptions, filing status and the W-166 withholding formula. See weekly and biweekly examples.',

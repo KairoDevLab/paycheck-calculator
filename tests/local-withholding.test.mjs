@@ -4,12 +4,49 @@ import { calculate } from '../dist/engine.mjs';
 import { fieldsForState, jurisdictions } from '../dist/jurisdictions.mjs';
 import { districts, municipalities } from '../dist/ohio-rates.mjs';
 import { cityNames } from '../dist/city-taxes.mjs';
+import { register } from '../dist/pennsylvania-rates.mjs';
 
 function estimate(code, gross, state = {}, options = {}) {
   return calculate({workState:code, homeState:code, payDate:'2026-09-11', frequency:'biweekly',
     earnings:[{type:'salary',method:'period',amount:gross}], state, ...options});
 }
 const amounts = result => result.region.lines.map(line => line.amount);
+
+test('Pennsylvania distinguishes districts within a municipality and compares work and home rates', () => {
+  const state = {city:'paRegister',paWork:'022612-027451',paHome:'same',paServices:'regular'};
+  const check = (fields={},options={}) => amounts(estimate('PA',2000,{...state,...fields},options)).slice(2);
+  assert.deepEqual(check(),[60,2]);
+  assert.deepEqual(check({paHome:'022612-021102'}),[30,2]);
+  assert.deepEqual(check({paHome:'351022-357402'},{frequency:'monthly'}),[68,4.33]);
+  assert.deepEqual(check({paHome:'510012-515001'}),[74.7,2]);
+  assert.deepEqual(check({paWork:'510012-515001',paHome:'022612-027451'},{payDate:'2026-06-30'}),[68.6]);
+  assert.deepEqual(check({paWork:'510012-515001',paHome:'022612-027451'}),[68.5]);
+  assert.deepEqual(check({paWork:'010063-018523',paServices:'first'}),[32,10]);
+  assert.deepEqual(check({paServices:'entered',servicesTax:7}),[60,7]);
+  const commuter = estimate('PA',2000,state,{homeState:'NJ'});
+  assert.deepEqual(amounts(commuter),[20,2]);
+  assert.equal(commuter.partial,true);
+  assert.equal(estimate('PA',2000,{...state,paServices:''}).partial,true);
+  assert.equal(estimate('PA',2000,{...state,paHome:'missing'}).partial,true);
+  assert.equal(estimate('PA',2000,{...state,paWork:'230303-238402'},{payDate:'2026-06-30'}).partial,true);
+  assert.deepEqual(check({paWork:'230303-238402'},{payDate:'2026-07-01'}),[20]);
+});
+
+test('every 2026 Pennsylvania register row can be selected and calculated', () => {
+  assert.equal(Object.keys(register).length,2627);
+  assert.equal(new Set(Object.values(register).map(row=>row[1])).size,67);
+  const fields = fieldsForState('PA',2026,'PA',{workState:'PA',homeState:'PA',state:{city:'paRegister'}});
+  for (const key of ['paWork','paHome']) {
+    const options = fields.find(field=>field.key === key).options;
+    assert.equal(options.filter(item=>Object.hasOwn(register,item.value)).length,2627);
+  }
+  for (const [paWork,[,,,resident,work,fee]] of Object.entries(register)) {
+    const result = estimate('PA',1000,{city:'paRegister',paWork,paHome:'same',paServices:'regular'});
+    assert.equal(result.partial,false,paWork);
+    assert.equal(amounts(result)[2],Math.round(Math.max(resident,work)*1000)/100,paWork);
+    assert.equal(amounts(result)[3] ?? 0,Math.floor(fee*100/26)/100,paWork);
+  }
+});
 
 test('Missouri follows the MO W-4 example and uses city wages for residents and commuters', () => {
   assert.deepEqual(amounts(estimate('MO',2916.67,{}, {frequency:'monthly'})), [59]);

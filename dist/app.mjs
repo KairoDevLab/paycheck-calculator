@@ -124,7 +124,7 @@ function cityHelp() {
     MI:'Use your city withholding certificate. Choose your home city first if it taxes your income. For a nonresident, select your predominant work city.',
     MO:'Residents pay on all eligible wages. If you live outside city limits, enter only the share earned inside the city. St. Louis County and the city are separate.',
     OH:'Check your work address and home school district separately. Enter any additional resident withholding after credit for workplace tax.',
-    PA:'Use the address lookup for resident and work rates. The Philadelphia options assume all work is in Philadelphia.',
+    PA:'Match each address to its municipality, county and school district. Use one worksite. For reduced rates, exemptions or multiple jobs, enter actual payroll deductions.',
     NY:'New York City taxes residents. Yonkers also withholds on qualifying nonresident wages.',
     WV:'Count only weeks subject to this city’s service fee on this check.',
     CO:'Use city earnings for the month. Mark the fee paid if payroll has already collected it.',
@@ -146,8 +146,10 @@ function locationForm() {
     if (s.type === 'checkbox') return check(s.label,path,s.default);
     if (s.type === 'text') return '<label class="field"><span>'+esc(s.label)+'</span><input type="text" maxlength="60" autocomplete="off" data-path="'+path+'" value="'+esc(read(path))+'"></label>';
     if(s.type === 'select'){
-      const search = s.options.length > 100 ? '<label class="field"><span>Filter '+esc(s.label.toLowerCase())+' options</span><input type="search" placeholder="Type a name or code" autocomplete="off" data-filter="'+path+'"></label>' : '';
-      return search+select(s.label, path, s.options, s.default);
+      const paLocation = s.key==='paWork' || s.key==='paHome';
+      const search = s.options.length > 100 ? '<label class="field"><span>Filter '+esc(s.label.toLowerCase())+' options</span><input type="search" placeholder="'+(paLocation?'Town, county or school district':'Type a name or code')+'" autocomplete="off" data-filter="'+path+'"></label>' : '';
+      const selected = paLocation && read(path) && read(path)!=='same' && s.options.find(item=>item.value===read(path));
+      return search+select(s.label, path, s.options, s.default)+(selected?'<p class="note">'+esc(selected.label)+'</p>':'');
     }
     return field(s.label, path, {fallback:s.default ?? 0, min:s.min ?? 0, max:s.max, step:s.step ?? '0.01'});
   };
@@ -282,6 +284,10 @@ function repaint(edited = false) {
   result(edited);
 }
 function edit(path,value) {
+  if (path==='state.paWork' || path==='payType') {
+    delete model.state.paServices;
+    if (model.state.city === 'paRegister') delete model.state.servicesTax;
+  }
   if(path==='state.city' && value!==model.state.city) {
     const localKeys = fieldsForState(model.workState, electionYear, model.homeState, model).filter(field => field.local);
     for (const {key} of localKeys) delete model.state[key];
@@ -306,14 +312,17 @@ function edit(path,value) {
   }
   assign(path,value);
 }
+const filterOptions = new WeakMap();
 $('editor').addEventListener('input',e=>{
   const el=e.target;
   if(el.dataset.filter){
     const picker=$('editor').querySelector('select[data-path="'+el.dataset.filter+'"]');
     const query=el.value.trim().toLowerCase();
-    for(const option of picker.options) {
-      option.hidden=!option.selected && !option.textContent.toLowerCase().includes(query) && !option.value.includes(query);
-    }
+    const value=picker.value;
+    const options=filterOptions.get(picker) ?? Array.from(picker.options);
+    filterOptions.set(picker,options);
+    picker.replaceChildren(...options.filter(option=>option.value===value || option.textContent.toLowerCase().includes(query) || (!el.dataset.filter.startsWith('state.pa') && option.value.includes(query))));
+    picker.value=value;
     return;
   }
   if(el.dataset.path==='state.cityName'){edit(el.dataset.path,el.value);result(true);}

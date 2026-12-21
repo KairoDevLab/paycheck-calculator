@@ -1,4 +1,5 @@
 import { countyRates } from './indiana-counties.mjs';
+import { philadelphiaRate } from './pennsylvania-local.mjs';
 import { addCityTaxes, cityFields, cityOptions, localSources } from './city-taxes.mjs';
 import { withholdingGuides } from './state-withholding-links.mjs';
 import { calculatePuertoRico, puertoRicoFields } from './puerto-rico.mjs';
@@ -191,6 +192,7 @@ export function fieldsForState(code, year = 2026, homeState = code, model) {
   }
   if (code === 'MD' && !manualEntry) return stateFields.map(item => item.key === 'mdCounty' ? {...item,local:true} : item);
   const options = [['', manualEntry ? 'Use pay-stub withholding' : 'Choose city or local tax']];
+  if (code === 'PA') options.push(...choices);
   options.push(['none','No local tax withheld']);
   if (native) {
     for (const {value,label} of native.options) {
@@ -198,8 +200,9 @@ export function fieldsForState(code, year = 2026, homeState = code, model) {
     }
   }
   if (code === 'OH' && Number(year) === 2026) options.push(['noMunicipal','No work city tax · check school district']);
-  if (code === 'PA' && !manualEntry) options.push(['paEit','Other PA municipality · compare rates']);
-  options.push(['custom','Enter a city rate or amount'], ...choices);
+  if (code === 'PA' && !manualEntry) options.push(['paEit','Enter both PA rates manually']);
+  options.push(['custom','Enter a city rate or amount']);
+  if (code !== 'PA') options.push(...choices);
   const picker = select('city', code === 'OH' ? 'Work municipality' : 'City or local tax', options);
   return [...stateFields, ...[picker,...locals,...cityFields(code, model ?? {state}, {select, number, checkbox})]
     .map(item => ({...item, local:true}))];
@@ -692,8 +695,7 @@ function calculatePA({ state, gross, ficaWages, payDate }) {
   ];
   if (['philadelphia','phillyWork'].includes(state.locality)) {
     const resident = state.locality === 'philadelphia';
-    const rates = payDate >= '2026-07-01' ? [.03735,.03425] : payDate >= '2025-07-01' ? [.0374,.0343] : [.0375,.0344];
-    const rate = rates[resident ? 0 : 1];
+    const rate = philadelphiaRate(payDate,resident);
     lines.push(line('Philadelphia Wage Tax', gross * rate));
     sources.push(source('Philadelphia Revenue · Wage Tax', 'https://www.phila.gov/services/business-self-employment/business-taxes/wage-tax-employers/'));
     return { lines, sources, coverage: 'complete', notice: '' };
@@ -702,7 +704,7 @@ function calculatePA({ state, gross, ficaWages, payDate }) {
   if (state.locality === 'other' && state.manualLocal > 0) {
     lines.push(line('Local income and services tax (entered)', amount(state.manualLocal, 'local tax')));
   }
-  return { lines, sources, coverage: 'partial', notice: 'Outside the Philadelphia resident example, enter the local income and services taxes for your paycheck using the Pennsylvania DCED lookup.' };
+  return { lines, sources, coverage: 'partial', notice: payDate?.startsWith('2026') ? 'Select your Pennsylvania work and home municipalities to include local taxes.' : 'Check the local income and services taxes with payroll for this pay date.' };
 }
 
 function calculateWA({ year, state, gross, priorWages }) {
