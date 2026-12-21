@@ -124,6 +124,36 @@ test('a city selection replaces the local pay-stub field and keeps partial state
   }
 });
 
+test('Portland area annual withholding distinguishes Metro and county payroll districts', () => {
+  const city='Portland Metro / Multnomah County';
+  const local = (portlandArea,localAnnual) => estimate('OR',18000,{city,portlandArea,localAnnual});
+  assert.deepEqual(amounts(local('both',200000)),[0,0]);
+  assert.deepEqual(amounts(local('both',226000)),[10,15]);
+  assert.deepEqual(amounts(local('metro',460000)),[100]);
+  assert.deepEqual(amounts(local('county',460000)),[184.62]);
+  assert.equal(local('both',226000).partial,true);
+  assert.match(local('both',226000).region.notice,/Local deductions are shown separately/);
+  assert.equal(amounts(local('',226000)).length,0);
+});
+
+test('Lexington-Fayette limits the school tax to residents and Wheeling uses paid weeks', () => {
+  const city='Lexington-Fayette';
+  assert.deepEqual(amounts(estimate('KY',2000,{city,cityRole:'resident'})).slice(1),[45,10]);
+  assert.deepEqual(amounts(estimate('KY',2000,{city,cityRole:'work',cityShare:50})).slice(1),[22.5]);
+  assert.deepEqual(amounts(estimate('WV',2000,{city:'Wheeling',weeks:2})),[4]);
+});
+
+test('survey-only Alabama rates require confirmation and Kentucky cities preserve other local deductions', () => {
+  assert.equal(cityNames('AL').length,25);
+  assert.deepEqual(amounts(estimate('AL',2000,{city:'Opelika'})),[20]);
+  assert.deepEqual(amounts(estimate('AL',2000,{city:'Goodwater'})),[]);
+  assert.deepEqual(amounts(estimate('AL',2000,{city:'Goodwater',confirmedRate:true,cityShare:50})),[7.5]);
+  assert.equal(estimate('KY',2000,{city:'Bowling Green'}).partial,true);
+  assert.deepEqual(amounts(estimate('KY',2000,{city:'Owensboro',districtAmount:5,districtChecked:true})).slice(1),[35.6,5]);
+  assert.deepEqual(amounts(estimate('KY',10000,{city:'Covington',districtChecked:true})).slice(1),[173.86]);
+  assert.deepEqual(amounts(estimate('KY',10000,{city:'Florence',districtChecked:true})).slice(1),[141.92]);
+});
+
 test('flat fees, local payroll taxes and existing city elections use one ledger line each', () => {
   assert.deepEqual(amounts(estimate('CO',500,{city:'Denver'})),[5.75]);
   assert.deepEqual(amounts(estimate('CO',500,{city:'Denver',feePaid:true})),[0]);

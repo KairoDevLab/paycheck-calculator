@@ -5,7 +5,7 @@ import { recordEstimate } from './analytics.mjs';
 import { calculate, periodsByFrequency } from './engine.mjs';
 import { withholdingGuides } from './state-withholding-links.mjs';
 import { jurisdictions, fieldsForState } from './jurisdictions.mjs';
-import { localSources } from './city-taxes.mjs';
+import { citySource } from './city-taxes.mjs';
 
 const $ = id => document.getElementById(id);
 const dollars = n => n.toLocaleString('en-US', {style:'currency',currency:'USD'});
@@ -121,6 +121,8 @@ function cityHelp() {
   const city=model.state.city;
   if(city==='custom')return 'Use a local payroll rate, a fixed deduction or both. This replaces the city or pay-stub local amount. Enter any separate county or district tax only once.';
   const help={
+    KY:'Use the work city and wages earned there. Covington and Florence use annualized regular pay with a wage cap. Check payroll for county and school taxes after any credits.',
+    AL:'Count only wages earned inside city limits. Where a survey rate appears, confirm it with the municipality or enter the actual deduction.',
     MI:'Use your city withholding certificate. Choose your home city first if it taxes your income. For a nonresident, select your predominant work city.',
     MO:'Residents pay on all eligible wages. If you live outside city limits, enter only the share earned inside the city. St. Louis County and the city are separate.',
     OH:'Check your work address and home school district separately. Enter any additional resident withholding after credit for workplace tax.',
@@ -128,11 +130,11 @@ function cityHelp() {
     NY:'New York City taxes residents. Yonkers also withholds on qualifying nonresident wages.',
     WV:'Count only weeks subject to this city’s service fee on this check.',
     CO:'Use city earnings for the month. Mark the fee paid if payroll has already collected it.',
-    OR:'The Eugene option assumes all pay is for work at an eligible Eugene business. Include the base and premium portions of overtime.',
+    OR:city==='Eugene'?'Assumes all pay is for work at an eligible Eugene business. Include both base and premium overtime pay.':'Check your worksite boundaries. Metro and county estimates assume equal deductions over a full year on the same local wages. For opt-ins, opt-outs, partial years or variable pay, enter actual withholding.',
     MD:'Choose your home jurisdiction. If your pay stub combines Maryland and local withholding, enter that total just once.',
     IN:'Your Indiana county tax is calculated separately. Avoid adding the county amount twice.',
   };
-  const source=localSources[city] || localSources[code];
+  const source=citySource(code,city);
   const note=help[code] || 'If your locality is missing, enter its payroll rate or the amount withheld on one check.';
   return esc(note)+(source?' <a href="'+esc(source[1])+'" target="_blank" rel="noopener">'+esc(source[0])+'</a>':'');
 }

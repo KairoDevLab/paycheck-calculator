@@ -782,7 +782,7 @@ function calculatePayroll(input) {
   if (![2025, 2026].includes(year)) return manualWithholding(state, `Automatic state withholding is unavailable for ${year}.`);
   const crossState = crossStateRule(code, homeState);
   if (crossState === 'manual') {
-    return manualWithholding(state, 'Automatic state and local withholding is unavailable for this work and residence combination.');
+    return manualWithholding(state, state.city ? 'Enter state withholding and insurance from payroll for this work and residence combination.' : 'Automatic state and local withholding is unavailable for this work and residence combination.');
   }
   if (crossState === 'no-tax') {
     return { lines: [], coverage: 'complete', notice: 'Neither state withholds income tax on wages.', sources: [noTaxSource] };
@@ -829,7 +829,9 @@ function calculatePayroll(input) {
   }
   if (code === 'WA') return calculateWA({ year, state, gross, priorWages: amount(input.priorWages, 'prior Washington Paid Leave wages') });
   if (noWageTax.has(code)) return { lines: [], coverage: 'complete', notice: `${name} has no state income tax on wages.`, sources: [noTaxSource] };
-  const result = manualWithholding(state, `Automatic state and local withholding for ${name} is unavailable for ${year}. Enter amounts from your pay stub to include them.`);
+  const result = manualWithholding(state, state.city
+    ? `Enter ${name} state withholding and insurance from your pay stub. Local deductions are shown separately.`
+    : `Automatic state withholding for ${name} is unavailable for ${year}. Enter payroll amounts and check the city options.`);
   if (year === 2026 && withholdingGuides[code]) result.sources = [source(name+' withholding guidance', withholdingGuides[code])];
   return result;
 }

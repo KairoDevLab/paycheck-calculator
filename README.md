@@ -16,6 +16,8 @@ For Pennsylvania, choose the workplace and residence from the 2,627 municipality
 
 The result labels partial estimates and explains missing rules. You can enter known deductions from a pay stub where prompted. The app does not resolve home and work addresses or guarantee nationwide local-tax coverage. Expand **Assumptions and tax sources** in the result for agency references.
 
+The Kentucky city options use regular pay and require separate county and school deductions after any payroll credits outside the combined Louisville and Lexington calculations. The Portland area options estimate equal payroll deductions over a full year for Metro, Multnomah County or both. Alabama cities sourced only from the municipal league survey require confirmation before a rate applies. Changing the city clears the confirmation.
+
 ## Run locally
 
 Use Node.js 24 to run `npm test` and `node --check dist/app.mjs`. Use `npm start` with Python 3 available to serve the site at `http://127.0.0.1:4173`. Both commands first build the static pages. Run `npm run build` directly after editing page templates or state content. The build uses Node.js with no external dependencies.

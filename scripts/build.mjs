@@ -96,7 +96,7 @@ for (const {code,name} of states) {
   const heading = name+' paycheck calculator';
   const places = cityNames(code);
   const placeSearch = places.length ? ' data-places="'+escape(places.join('|'))+'"' : '';
-  const cityLink = places.length ? ' '+link(path+'#city-tax','City taxes') : '';
+  const cityLink = ' '+link(path+'#city-tax',places.length ? 'City taxes' : 'Enter local tax');
   directoryGroups[manual ? 'manual' : 'automatic'].push('<li data-state-code="'+code+'"'+placeSearch+'>'+link(path,name)+cityLink+'</li>');
 
   const firstElection = fieldsForState(code, 2026).find(field => !field.local);
@@ -148,7 +148,7 @@ await page('/states/', guidePage, {
   <h2>Which location affects my check?</h2>
   <p>Ohio uses a work municipality and a home school district. Michigan can withhold for two cities on one check. Maryland uses your county of residence or Baltimore City. Select <strong>City taxes</strong> below to open local elections. For an unlisted city, open its state and enter the rate or flat amount from payroll.</p>
   ${group('States with automatic rules','For 2026 paychecks. Some localities, insurance elections and cross-state situations need additional information.',directoryGroups.automatic)}
-  ${group('States with pay-stub inputs','Federal taxes and benefits are calculated for you. Enter state withholding, local taxes and employee insurance from one pay stub.',directoryGroups.manual)}
+  ${group('States with pay-stub inputs','Enter state withholding and employee insurance from one pay stub. Use the available city rules or enter a local deduction once.',directoryGroups.manual)}
 </article><script type="module" src="/state-search.mjs"></script>`});
 await page('/biweekly-vs-semimonthly-pay/', guidePage, {
   title:'Biweekly vs. Semimonthly Pay Calculator | Kairo Dev Lab',

@@ -15,6 +15,7 @@ const weeklyFees = {
   Morgantown: [3, 'https://www.morgantownwv.gov/DocumentCenter/View/5350/MSF-Blank-Filing-Form'],
   Parkersburg: [2.5, 'https://parkersburgwv.gov/departments/finance/fees.php'],
   Weirton: [5, 'https://www.cityofweirton.com/DocumentCenter/View/68/Municipal-Service-Fee-Administrative-Regulations-PDF'],
+  Wheeling: [2, 'https://www.wheelingwv.gov/media/Finance/City%20Service%20Fee/City%20Service%20Fee%20-%20Overview.pdf'],
 };
 const monthlyFees = {
   Denver: [500, 5.75, 'https://denvergov.org/files/assets/public/v/4/finance/documents/treasury/tax-guides/2026/taxguidetopic61_occupationalprivilegetaxes.pdf'],
@@ -23,25 +24,43 @@ const monthlyFees = {
   Sheridan: [500, 3, 'https://www.ci.sheridan.co.us/288/Occupational-Privilege-Tax'],
 };
 const alabamaRates = {Auburn:.01, Bessemer:.01, Birmingham:.01, Gadsden:.02, Opelika:.01};
+const alabamaSurvey = {
+  Attalla:.02, 'Bear Creek':.01, Brilliant:.01, Fairfield:.01, Glencoe:.02, Goodwater:.0075, Guin:.01,
+  Hackleburg:.01, Haleyville:.01, Hamilton:.01, Leeds:.01, Lynn:.01, Midfield:.01, Mosses:.01,
+  'Rainbow City':.02, 'Red Bay':.005, Shorter:.01, Southside:.02, Sulligent:.01, Tuskegee:.02,
+};
+const kentuckyCities = {
+  'Bowling Green':.02, Covington:.0245, Florence:.02, Frankfort:.0195, Owensboro:.0178, Paducah:.02, Richmond:.02,
+};
 const cities = {
-  AL: Object.keys(alabamaRates), CO: Object.keys(monthlyFees), DE:['Wilmington'],
-  KY:['Louisville Metro'], MI:Object.keys(michigan), MO:['Kansas City','St. Louis'],
-  OR:['Eugene'], WV:Object.keys(weeklyFees),
+  AL: Object.keys({...alabamaRates,...alabamaSurvey}).sort(), CO: Object.keys(monthlyFees), DE:['Wilmington'],
+  KY:['Lexington-Fayette','Louisville Metro',...Object.keys(kentuckyCities)].sort(), MI:Object.keys(michigan), MO:['Kansas City','St. Louis'],
+  OR:['Eugene','Portland Metro / Multnomah County'], WV:Object.keys(weeklyFees),
 };
 const ohioCities = Object.entries(municipalities).sort((a,b) => a[1].name.localeCompare(b[1].name));
 const ohioSchools = Object.entries(districts).sort((a,b) => a[1].name.localeCompare(b[1].name));
 const percent = rate => Number((rate * 100).toFixed(4)) + '%';
 export const localSources = {
   AL: ['Alabama occupational taxes and municipal forms', 'https://www.pfml.org/local-payroll-taxes/alabama-occupational-tax/'],
+  Opelika: ['Opelika · Rate reduction','https://www.opelika-al.gov/m/newsflash/Home/Detail/1092'],
   DE: ['Wilmington · Wage tax', 'https://www.wilmingtonde.gov/home/showpublisheddocument/12252/638507503828470000'],
-  KY: ['Louisville Metro · Occupational taxes', 'https://louisvilleky.gov/sites/default/files/2022-12/W-1_instructions_20221201.pdf'],
+  KY: ['Kentucky · Occupational tax forms by district','https://web.sos.ky.gov/occupationaltax/'],
+  'Louisville Metro': ['Louisville Metro · Occupational taxes', 'https://louisvilleky.gov/sites/default/files/2022-12/W-1_instructions_20221201.pdf'],
+  'Lexington-Fayette':['Lexington-Fayette · Occupational tax','https://www.lexingtonky.gov/working/business-licensing-taxes/occupational-license-fee-rates-current-forms'],
   MI: ['Michigan · City rates and exemptions', 'https://www.grandrapidsmi.gov/departments/fiscal-services/income-tax/other-michigan-cities-with-income-tax/'],
   OH: ['Ohio · The Finder — verify municipality and school district', 'https://thefinder.tax.ohio.gov/'],
-  OR: ['Eugene · Employee payroll tax', 'https://www.eugene-or.gov/4863/Employee-Payroll-Tax'],
+  Eugene: ['Eugene · Employee payroll tax', 'https://www.eugene-or.gov/4863/Employee-Payroll-Tax'],
+  'Portland Metro / Multnomah County':['Portland · Payroll withholding','https://www.portland.gov/revenue/withholding'],
   PA: ['Pennsylvania · Find local rates by address', 'https://apps.dced.pa.gov/Munstats-Public/FindLocalTax.aspx'],
   'Kansas City': ['Kansas City · Earnings tax', 'https://www.kcmo.gov/city-hall/departments/finance/earnings-tax'],
   'St. Louis': ['St. Louis · Earnings tax', 'https://www.stlouis-mo.gov/government/departments/collector/earnings-tax/individual-earnings-tax-info.cfm'],
 };
+const alabamaSource = ['Alabama League of Municipalities · Rate survey','https://www.almonline.org/TaxRates.aspx'];
+
+export function citySource(code, city) {
+  if (code === 'AL' && Object.hasOwn(alabamaSurvey,city)) return alabamaSource;
+  return localSources[city] ?? localSources[code];
+}
 
 export function cityNames(code) {
   if (code === 'MD') return ['Baltimore City','Baltimore County'];
@@ -79,9 +98,14 @@ export function cityFields(code, model, {select, number, checkbox}) {
     return fields;
   }
   if (!city || city === 'none') return fields;
+  if (code === 'KY' && Object.hasOwn(kentuckyCities,city)) return [
+    {...number('cityShare','Pay earned in city (%)'),max:100,default:100},
+    number('districtAmount','Other county and school deductions ($)'),
+    checkbox('districtChecked','I checked the city deduction and any other local taxes after credits'),
+  ];
   if (['MO','DE','KY','MI'].includes(code)) {
     fields.push(select('cityRole', 'Residence and work', [
-      ['unknown', 'Choose your situation'], ['resident', code === 'KY' ? 'Live and work in Louisville Metro' : 'City resident'],
+      ['unknown', 'Choose your situation'], ['resident', code === 'KY' ? 'Live and work in '+city : 'City resident'],
       ['work', code === 'MI' ? 'Nonresident · primary work city' : 'Nonresident · work in city'],
     ]));
     if (state.cityRole === 'work' || code === 'KY') fields.push({...number('cityShare','Pay earned in city (%)'), min:code === 'MI' ? 25 : 0, max:100, default:100});
@@ -108,8 +132,16 @@ export function cityFields(code, model, {select, number, checkbox}) {
       fields.push(number('oldWeeks','Of these, weeks before May 17, 2026','1'));
     }
   }
-  if (code === 'OR') fields.push(number('overtimePay','Overtime included in gross ($)'));
+  if (city === 'Eugene') fields.push(number('overtimePay','Overtime included in gross ($)'));
+  if (city === 'Portland Metro / Multnomah County') {
+    fields.push(select('portlandArea','Worksite tax districts',[
+      ['','Choose covered districts'],['both','Metro and Multnomah County'],['metro','Metro only'],['county','Multnomah County only'],
+    ]));
+    fields.push(number('localAnnual','Annual taxable wages in those districts ($)'));
+  }
   if (code === 'AL') fields.push({...number('cityShare','Pay earned in city (%)'),max:100,default:100});
+  if (code === 'AL' && Object.hasOwn(alabamaSurvey,city)) fields.push(
+    checkbox('confirmedRate','I verified the surveyed '+percent(alabamaSurvey[city])+' rate for my wages and pay date'));
   return fields;
 }
 
@@ -175,8 +207,24 @@ export function addCityTaxes(result, input, {amount, count, line, money}) {
   }
   if (!cities[code]?.includes(city)) throw new RangeError('Select a city in your work state.');
   result.cityName = city;
-  if (localSources[code]) cite(localSources[code]);
-  if (localSources[city]) cite(localSources[city]);
+  const source = citySource(code,city);
+  if (source) cite(source);
+  if (code === 'KY' && Object.hasOwn(kentuckyCities,city)) {
+    cite(['National Finance Center · Kentucky city withholding','https://help.nfc.usda.gov/bulletins/2026/1769804374.htm']);
+    const share = amount(state.cityShare ?? 100,'city share') / 100;
+    if (share > 1) throw new RangeError('Check the percentage of pay earned in the city.');
+    if (input.bonus) return pending('Enter the actual local deduction for a separate bonus.');
+    const capped = city === 'Covington' || city === 'Florence';
+    const annual = gross * share * periods;
+    const rate = kentuckyCities[city];
+    add(city+' · '+percent(rate),(capped ? Math.min(184500,annual) : annual) * rate / periods);
+    if (state.districtAmount) add('Other local taxes (entered)',amount(state.districtAmount,'other local deductions'));
+    if (!state.districtChecked) return pending('Check county and school taxes after credits. If payroll does not withhold this city tax, select another option.');
+    return result;
+  }
+  if (code === 'AL' && Object.hasOwn(alabamaSurvey,city) && !state.confirmedRate) {
+    return pending('Confirm the surveyed local rate with payroll or enter the current deduction.');
+  }
   const resident = cityRole === 'resident';
   if (['MI','MO','DE','KY'].includes(code)) {
     if (!resident && cityRole !== 'work') return pending('Choose whether you live or only work in '+city+'.');
@@ -218,6 +266,24 @@ export function addCityTaxes(result, input, {amount, count, line, money}) {
       charge = 2 * prior + fee * (weeks - prior);
     }
     add(city+' service fee',charge);
+  } else if (city === 'Lexington-Fayette') {
+    add('Lexington-Fayette · 2.25%',gross * share * .0225);
+    if (resident) add('Fayette County schools · 0.5%',gross * share * .005);
+    cite(['Fayette County Public Schools · Resident tax','https://www.fcps.net/community/tax-collection-office']);
+  } else if (city === 'Portland Metro / Multnomah County') {
+    const annual = amount(state.localAnnual,'annual local wages');
+    const area = state.portlandArea;
+    if (input.bonus) return pending('Use the actual Metro and county amount withheld on a separate bonus.');
+    if (!annual || !['both','metro','county'].includes(area)) return pending('Select your worksite districts and enter annual taxable wages for equal paycheck withholding.');
+    const excess = Math.max(0,annual - 200000);
+    if (area !== 'county') {
+      add('Metro supportive housing',excess * .01 / periods);
+      cite(['Metro · Employer payroll options','https://www.oregonmetro.gov/what-metro-does/housing-and-homelessness/supportive-housing-services/pay-my-shs-taxes/shs-taxes-faq']);
+    }
+    if (area !== 'metro') {
+      add('Multnomah Preschool for All',(excess + Math.max(0,annual - 400000)) * .015 / periods);
+      cite(['Multnomah County · Annual payroll method','https://multco.us/file/preschool_for_all_faq/download']);
+    }
   } else if (code === 'OR') {
     const overtime = amount(state.overtimePay, 'overtime wages');
     if (overtime > gross) throw new RangeError('Overtime exceeds gross wages.');
@@ -226,7 +292,7 @@ export function addCityTaxes(result, input, {amount, count, line, money}) {
     const subject = current ? gross - overtime > threshold[periods] : gross - overtime >= threshold[periods];
     add('Eugene employee payroll tax', subject ? wages * .0044 : 0);
   } else {
-    const rate = {MO:.01, DE:.0125, AL:alabamaRates[city], KY:resident ? .022 : .0145}[code];
+    const rate = {MO:.01, DE:.0125, AL:alabamaRates[city] ?? alabamaSurvey[city], KY:resident ? .022 : .0145}[code];
     add(city+' · '+percent(rate), (code === 'MO' ? wages : gross) * share * rate);
   }
   return result;
